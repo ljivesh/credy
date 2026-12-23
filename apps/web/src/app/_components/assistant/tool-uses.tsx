@@ -1,4 +1,4 @@
-import type { ChatToolName } from '@credy/schemas';
+import type { ChatToolName, ToolUse } from '@credy/schemas';
 import {
   Calculator,
   Check,
@@ -6,7 +6,6 @@ import {
   Loader2,
   TriangleAlert,
 } from 'lucide-react';
-import type { ToolUse } from '@/lib/store/chat-store';
 
 const TOOLS: Record<
   ChatToolName,

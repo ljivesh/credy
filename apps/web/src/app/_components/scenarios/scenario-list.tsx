@@ -19,6 +19,7 @@ import {
 import { Input } from '@/app/_components/ui/input';
 import { Skeleton } from '@/app/_components/ui/skeleton';
 import { deleteScenario, fetchScenarios } from '@/lib/api';
+import { useChatStore } from '@/lib/store/chat-store';
 import { useScenarioStore } from '@/lib/store/scenario-store';
 import { RenameScenarioDialog } from './rename-scenario-dialog';
 import { ScenarioRow } from './scenario-row';
@@ -56,6 +57,8 @@ export function ScenarioList() {
 
   function onOpen(scenario: Scenario) {
     openScenario(scenario, LAST_STEP);
+    // Bring back the chat about this client, or clear the last client's.
+    void useChatStore.getState().loadForScenario(scenario.id);
     router.push('/calculator');
   }
 

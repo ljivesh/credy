@@ -48,10 +48,11 @@ pnpm dev                  # web on http://localhost:3000, API on http://localhos
 
 ## Database
 
-`packages/db/prisma/schema.prisma` has seven tables: `user`, `session`,
+`packages/db/prisma/schema.prisma` has nine tables: `user`, `session`,
 `account` and `verification` (owned by better-auth, with the admin plugin's
 role and ban columns), `rate_limit` (backs
-better-auth's rate limiter), `lender` and `scenario`. Add your own models to the same
+better-auth's rate limiter), `lender`, `scenario`, `conversation` and
+`chat_message`. Add your own models to the same
 file and run `pnpm db:migrate`.
 
 ### Lenders
@@ -211,17 +212,44 @@ the calculator. `apps/api/src/chat/`.
 - **Bad tool calls do not crash the reply.** Invalid details, arguments
   that are not JSON, or a tool that does not exist go back to the model
   as the tool's answer, so it can correct itself or ask the broker.
-- **Request:** `{ messages, client? }`. `messages` is the conversation,
-  ending with the user's message; only `user` and `assistant` roles are
-  accepted, so the browser cannot send a system prompt or a fake tool
-  result. `client` is the client on screen, validated with
-  `clientInputsSchema` (numbers and one enum, no free text), and is added
-  to the system prompt.
-- **Response:** server-sent events: `delta` (text), `tool` (a tool
-  started, finished or failed), then one `done` or `error`. Provider
-  errors are logged, never sent to the browser. If the browser
-  disconnects, the model request is cancelled.
-- The API stores no chat history yet.
+- **Request:** `{ message, conversationId?, client?, scenarioId? }`. The
+  browser sends only the new message. Earlier turns are loaded from the
+  database, so the browser cannot rewrite what was said, send a system
+  prompt or fake a tool result. `client` is the client on screen,
+  validated with `clientInputsSchema` (numbers and one enum, no free
+  text), and is added to the system prompt.
+- **Response:** server-sent events: `conversation` (its id and title,
+  always first), `delta` (text), `tool` (a tool started, finished or
+  failed), then one `done` or `error`. Provider errors are logged, never
+  sent to the browser. If the browser disconnects, the model request is
+  cancelled.
+
+#### Chat history
+
+Conversations are stored per user (`conversations.service.ts`).
+
+| Route | What it does |
+| --- | --- |
+| `GET /conversations` | The caller's conversations, most recent first. `?scenarioId=` narrows to one scenario's. |
+| `GET /conversations/:id` | One conversation with its messages. |
+| `DELETE /conversations/:id` | Deletes it. 204. |
+
+- **Private:** every query filters by the caller's user id. Someone
+  else's conversation is a 404 on every route, including continuing it
+  through `POST /chat`.
+- **What is stored:** each question, and each reply as the broker saw it:
+  the text and which tools ran. Tool results are not stored; a follow-up
+  question that needs figures runs the calculator again, so the numbers
+  are never stale.
+- **A reply is stored however it ends:** finished, failed half way, or
+  stopped. "Try again" does not store the question twice.
+- **Context limit:** the model is given the latest 40 messages.
+- **Order:** messages have a `position` counter; `createdAt` alone can
+  tie when a question and reply are stored in the same millisecond.
+- **Scenarios:** a conversation started with a saved scenario on screen
+  is linked to it. Deleting the scenario keeps the conversation and
+  clears the link. A scenario id that is not the caller's is ignored.
+- **Title:** the first question, cut at a word, at most 60 characters.
 
 ## Calculator page
 
@@ -280,7 +308,8 @@ client's figures stay on screen beside the conversation.
   back.
 - **Side panel** (`assistant-panel.tsx`): docks on the right on wide
   screens and the page narrows to make room; on small screens it covers
-  the page. It has New chat, Stop, Try again and Close (also Escape).
+  the page. It has New chat, Past conversations, Stop, Try again and
+  Close (also Escape).
   Closing hides it without ending the conversation.
 - Both are mounted once in `src/app/(dashboard)/layout.tsx`.
 - **Client on screen:** once a client has been calculated, their details
@@ -295,9 +324,16 @@ client's figures stay on screen beside the conversation.
 - **Streaming:** `streamChat` in `src/lib/api.ts` reads the response body
   as it arrives; `src/lib/sse.ts` splits it into events (unit tested,
   including events cut across network chunks).
-- **State:** `src/lib/store/chat-store.ts` (Zustand) holds the messages
-  and whether a reply is pending or streaming, in memory only. It has
-  send, stop, retry and new chat.
+- **History** (`conversation-history.tsx`): the list of past
+  conversations, with the scenario each is about. Click one to open it;
+  the bin asks once more before deleting.
+- **Scenario chats:** opening a saved scenario brings back the latest
+  conversation about it, or starts an empty one, so a chat about another
+  client does not carry over.
+- **State:** `src/lib/store/chat-store.ts` (Zustand) holds a copy of the
+  conversation on screen and whether a reply is pending or streaming.
+  The database is the source of truth; after a page reload the
+  conversation is reopened from the history.
 - Enter sends, Shift+Enter makes a new line. Replies render as markdown.
 
 ## Auth

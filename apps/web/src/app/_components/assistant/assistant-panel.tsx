@@ -2,7 +2,9 @@
 
 import { CHAT_MESSAGE_MAX } from '@credy/schemas';
 import {
+  ArrowLeft,
   ArrowUp,
+  History,
   RotateCcw,
   Sparkles,
   Square,
@@ -26,6 +28,8 @@ import { Button } from '@/app/_components/ui/button';
 import { describeHousehold } from '@/lib/client-summary';
 import { useChatStore } from '@/lib/store/chat-store';
 import { useScenarioStore } from '@/lib/store/scenario-store';
+import { cn } from '@/lib/utils';
+import { ConversationHistory } from './conversation-history';
 import { ToolUses } from './tool-uses';
 
 /** Shown when there is no client on screen: questions about concepts. */
@@ -60,6 +64,9 @@ export function AssistantPanel() {
   const stop = useChatStore((state) => state.stop);
   const reset = useChatStore((state) => state.reset);
   const close = useChatStore((state) => state.close);
+  const view = useChatStore((state) => state.view);
+  const showHistory = useChatStore((state) => state.showHistory);
+  const showChat = useChatStore((state) => state.showChat);
   // The client last calculated in the Calculator; the assistant is told
   // about them with every question.
   const client = useScenarioStore((state) => state.inputs);
@@ -93,13 +100,38 @@ export function AssistantPanel() {
             aria-hidden
             className="size-4 text-primary dark:text-blue-400"
           />
-          Assistant
+          {view === 'history' ? 'Past conversations' : 'Assistant'}
         </h2>
         <div className="flex items-center gap-1">
-          {!isEmpty && (
-            <Button type="button" variant="ghost" size="sm" onClick={reset}>
-              <SquarePen /> New chat
+          {view === 'history' ? (
+            <Button type="button" variant="ghost" size="sm" onClick={showChat}>
+              <ArrowLeft /> Back
             </Button>
+          ) : (
+            <>
+              {!isEmpty && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="New chat"
+                  title="New chat"
+                  onClick={reset}
+                >
+                  <SquarePen />
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label="Past conversations"
+                title="Past conversations"
+                onClick={showHistory}
+              >
+                <History />
+              </Button>
+            </>
           )}
           <Button
             type="button"
@@ -113,7 +145,9 @@ export function AssistantPanel() {
         </div>
       </div>
 
-      {isEmpty ? (
+      {view === 'history' && <ConversationHistory />}
+
+      {view === 'chat' && isEmpty && !isBusy && (
         <div className="flex min-h-0 flex-1 flex-col justify-end gap-4 overflow-y-auto p-4">
           <div className="space-y-1">
             <h3 className="font-semibold text-lg">
@@ -140,7 +174,9 @@ export function AssistantPanel() {
             )}
           </div>
         </div>
-      ) : (
+      )}
+
+      {view === 'chat' && (!isEmpty || isBusy) && (
         <ChatContainerRoot className="min-h-0 flex-1">
           <ChatContainerContent className="gap-5 p-4">
             {messages.map((message) =>
@@ -192,7 +228,14 @@ export function AssistantPanel() {
         </ChatContainerRoot>
       )}
 
-      <div className="shrink-0 space-y-2 p-4 pt-2">
+      {/* The message box. Sending from the history view starts a new chat
+          view, so it is hidden there to avoid surprises. */}
+      <div
+        className={cn(
+          'shrink-0 space-y-2 p-4 pt-2',
+          view === 'history' && 'hidden'
+        )}
+      >
         {client && (
           <p className="flex items-center gap-1.5 px-1 text-muted-foreground text-xs">
             <User aria-hidden className="size-3.5 shrink-0" />

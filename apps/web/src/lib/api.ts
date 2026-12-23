@@ -4,7 +4,11 @@ import {
   type ChatEvent,
   type ChatRequest,
   type ClientInputs,
+  type Conversation,
+  type ConversationSummary,
   chatEventSchema,
+  conversationSchema,
+  conversationSummarySchema,
   type Lender,
   lenderSchema,
   type SaveScenario,
@@ -127,11 +131,17 @@ export async function deleteScenario(id: string): Promise<void> {
   await apiFetch(`/scenarios/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
-/** The events that carry part of a reply: text, or a tool being used. */
-export type ChatProgress = Extract<ChatEvent, { type: 'delta' | 'tool' }>;
+/**
+ * The events that carry part of a reply: which conversation it belongs to,
+ * text, or a tool being used.
+ */
+export type ChatProgress = Extract<
+  ChatEvent,
+  { type: 'conversation' | 'delta' | 'tool' }
+>;
 
 /**
- * Sends the conversation to the assistant and calls `onProgress` with each
+ * Sends a message to the assistant and calls `onProgress` with each
  * piece of the reply as it arrives. Resolves when the reply is complete;
  * throws ApiError if it fails or is cut short. Abort `signal` to stop.
  */
@@ -177,4 +187,32 @@ export async function streamChat(
   }
   // The connection closed without a `done` event.
   throw new ApiError('The reply was cut off.', 0);
+}
+
+/**
+ * The signed-in user's past conversations, most recent first. With a
+ * scenario id, only the ones about that scenario.
+ */
+export async function fetchConversations(
+  scenarioId?: string
+): Promise<ConversationSummary[]> {
+  const query = scenarioId
+    ? `?scenarioId=${encodeURIComponent(scenarioId)}`
+    : '';
+  return conversationSummarySchema
+    .array()
+    .parse(await apiFetch(`/conversations${query}`));
+}
+
+/** One conversation with all its messages. */
+export async function fetchConversation(id: string): Promise<Conversation> {
+  return conversationSchema.parse(
+    await apiFetch(`/conversations/${encodeURIComponent(id)}`)
+  );
+}
+
+export async function deleteConversation(id: string): Promise<void> {
+  await apiFetch(`/conversations/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
 }

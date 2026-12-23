@@ -6,16 +6,19 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.js';
 import { ChatController } from './chat.controller.js';
 import { ChatService } from './chat.service.js';
+import { ConversationsController } from './conversations.controller.js';
+import { ConversationsService } from './conversations.service.js';
 import { LLM, type Llm, OpenAiLlm } from './llm.js';
 import { ChatTools } from './tools.js';
 
 @Module({
   // For CalculatorService: the assistant's calculator tool runs it.
   imports: [CalculatorModule],
-  controllers: [ChatController],
+  controllers: [ChatController, ConversationsController],
   providers: [
     ChatService,
     ChatTools,
+    ConversationsService,
     {
       provide: LLM,
       inject: [ConfigService],

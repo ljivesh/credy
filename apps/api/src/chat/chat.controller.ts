@@ -13,14 +13,21 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
-// ChatService must be a real import, not `import type`: NestJS injects it.
+import type { AuthUser } from '../auth/auth.js';
+import { CurrentUser } from '../auth/decorators.js';
+// ChatService and ConversationsService must be real imports, not
+// `import type`: NestJS injects them.
 import { ChatService } from './chat.service.js';
+import { ConversationsService } from './conversations.service.js';
 
 @Controller('chat')
 export class ChatController {
   private readonly logger = new Logger(ChatController.name);
 
-  constructor(private readonly chat: ChatService) {}
+  constructor(
+    private readonly chat: ChatService,
+    private readonly conversations: ConversationsService
+  ) {}
 
   /**
    * The assistant's reply to a conversation, streamed as server-sent events:
@@ -28,11 +35,16 @@ export class ChatController {
    * `data: {"type":"tool",...}` as it uses a tool, then one
    * `data: {"type":"done"}` or `data: {"type":"error","message":"..."}`.
    *
-   * Problems found before the stream starts (not signed in, bad body, no
-   * model configured) are ordinary JSON error responses.
+   * The first event is always `{"type":"conversation","id":...}`: send that
+   * id back as `conversationId` to continue the same conversation.
+   *
+   * Problems found before the stream starts (not signed in, bad body, an
+   * unknown conversation, no model configured) are ordinary JSON error
+   * responses.
    */
   @Post()
   async reply(
+    @CurrentUser() user: AuthUser,
     @Body(new ZodValidationPipe(chatRequestSchema)) body: ChatRequest,
     // @Res() hands the response to this method: we write to it ourselves.
     @Res() res: Response
@@ -40,6 +52,10 @@ export class ChatController {
     if (!this.chat.isConfigured) {
       throw new ServiceUnavailableException('The assistant is not set up');
     }
+
+    // Stores the question. A conversation that is not the caller's is a
+    // 404 here, before any streaming starts.
+    const conversation = await this.conversations.begin(user.id, body);
 
     res.status(200).set({
       'Content-Type': 'text/event-stream',
@@ -57,7 +73,16 @@ export class ChatController {
       res.write(`data: ${JSON.stringify(event)}\n\n`);
 
     try {
-      for await (const event of this.chat.reply(body, abort.signal)) {
+      send({
+        type: 'conversation',
+        id: conversation.id,
+        title: conversation.title,
+      });
+      for await (const event of this.chat.reply(
+        conversation,
+        body.client,
+        abort.signal
+      )) {
         send(event);
       }
       send({ type: 'done' });

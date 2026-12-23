@@ -1,5 +1,11 @@
-import type { ChatEvent, ChatRequest } from '@credy/schemas';
+import type { ChatEvent, ClientInputs, ToolUse } from '@credy/schemas';
 import { Inject, Injectable } from '@nestjs/common';
+// ConversationsService must be a real import, not `import type`: NestJS
+// injects it.
+import {
+  ConversationsService,
+  type OpenConversation,
+} from './conversations.service.js';
 import { LLM, type Llm, type LlmMessage, type LlmToolCall } from './llm.js';
 import { buildSystemPrompt } from './system-prompt.js';
 // ChatTools must be a real import, not `import type`: NestJS injects it.
@@ -17,7 +23,8 @@ export const MAX_ROUNDS = 6;
 export class ChatService {
   constructor(
     @Inject(LLM) private readonly llm: Llm | null,
-    private readonly tools: ChatTools
+    private readonly tools: ChatTools,
+    private readonly conversations: ConversationsService
   ) {}
 
   /** False when no model is configured (no LLM_API_KEY / LLM_MODEL). */
@@ -31,16 +38,53 @@ export class ChatService {
    * This is the agent loop: ask the model; if it asks for tools, run them,
    * add their answers to the conversation and ask again; stop when it
    * answers without asking for a tool.
+   *
+   * Whatever was written is stored when the reply ends, however it ends:
+   * finished, failed half way, or stopped by the broker.
    */
   async *reply(
-    { messages, client }: ChatRequest,
+    conversation: OpenConversation,
+    client: ClientInputs | undefined,
+    signal: AbortSignal
+  ): AsyncGenerator<ChatEvent> {
+    // What the broker saw, to store at the end.
+    let shown = '';
+    const used = new Map<string, ToolUse>();
+
+    try {
+      for await (const event of this.run(conversation, client, signal)) {
+        if (event.type === 'delta') shown += event.text;
+        if (event.type === 'tool') {
+          const { type: _type, ...tool } = event;
+          used.set(tool.id, tool);
+        }
+        yield event;
+      }
+    } finally {
+      if (shown.trim() || used.size > 0) {
+        await this.conversations.saveReply(
+          conversation.id,
+          shown.trim(),
+          // A tool still marked started was cut off with the reply.
+          [...used.values()].map((tool) =>
+            tool.status === 'started' ? { ...tool, status: 'failed' } : tool
+          )
+        );
+      }
+    }
+  }
+
+  /** The loop itself, without the storing. */
+  private async *run(
+    { history }: OpenConversation,
+    client: ClientInputs | undefined,
     signal: AbortSignal
   ): AsyncGenerator<ChatEvent> {
     if (!this.llm) throw new Error('No language model is configured');
 
     const system = buildSystemPrompt(client);
     // Grows during the loop with the model's tool calls and their results.
-    const conversation: LlmMessage[] = [...messages];
+    const conversation: LlmMessage[] = [...history];
 
     for (let round = 0; round < MAX_ROUNDS; round++) {
       let text = '';

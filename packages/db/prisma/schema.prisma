@@ -30,6 +30,7 @@ model User {
   sessions      Session[]
   accounts      Account[]
   scenarios     Scenario[]
+  conversations Conversation[]
 
   @@map("user")
 }
@@ -134,7 +135,50 @@ model Scenario {
   calculatedAt DateTime
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  conversations Conversation[]
 
   @@index([userId, updatedAt])
   @@map("scenario")
+}
+
+// A chat with the assistant.
+model Conversation {
+  id         String    @id @default(nanoid())
+  // Who had the conversation. Conversations are private to their owner.
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // The saved scenario it is about, if any. Deleting the scenario keeps the
+  // conversation and clears this.
+  scenarioId String?
+  scenario   Scenario? @relation(fields: [scenarioId], references: [id], onDelete: SetNull)
+  // The first question, shortened.
+  title      String
+  createdAt  DateTime  @default(now())
+  // Moved forward with every new message, to order the history list.
+  updatedAt  DateTime  @updatedAt
+  messages   ChatMessage[]
+
+  @@index([userId, updatedAt])
+  @@index([scenarioId])
+  @@map("conversation")
+}
+
+// One message of a conversation, as it was shown on screen.
+model ChatMessage {
+  id             String       @id @default(nanoid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  // "user" or "assistant".
+  role           String
+  content        String
+  // For assistant messages: which tools ran, shaped like toolUseSchema[] in
+  // @credy/schemas. Only what the chips need; tool results are not stored.
+  tools          Json         @default("[]")
+  // The order messages were stored in. A counter, not createdAt: a question
+  // and its reply can be stored within the same millisecond.
+  position       Int          @default(autoincrement())
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, position])
+  @@map("chat_message")
 }
