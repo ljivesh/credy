@@ -39,19 +39,24 @@ function clientSummary(inputs: ClientInputs): string {
   ].join(' · ');
 }
 
+const PLACES = ['Best', '2nd best', '3rd best'];
+
 function LenderCard({
   result,
   isBest,
-  best,
+  top,
   index,
 }: {
   result: LenderResult;
   isBest: boolean;
-  /** The highest amount any lender offers, to show the gap to it. */
-  best: number;
+  /** The first-ranked lender, to compare this one against. */
+  top: LenderResult;
+  /** Position in the ranking, 0 for the first. */
   index: number;
 }) {
-  const gap = best - result.maxBorrowing;
+  const gap = top.maxBorrowing - result.maxBorrowing;
+  // Offers as much as the best lender, but at a higher rate.
+  const isRunnerUp = !isBest && gap === 0 && result.maxBorrowing > 0;
 
   return (
     <motion.article
@@ -68,8 +73,11 @@ function LenderCard({
         <h3 className="font-semibold text-lg">{result.lenderName}</h3>
         {isBest && (
           <Badge className="gap-1">
-            <Trophy className="size-3" /> Lends the most
+            <Trophy className="size-3" /> Best
           </Badge>
+        )}
+        {isRunnerUp && (
+          <Badge variant="secondary">{PLACES[index] ?? 'Same amount'}</Badge>
         )}
       </div>
 
@@ -80,8 +88,11 @@ function LenderCard({
         <p className="font-bold text-3xl tabular-nums">
           <AnimatedMoney value={result.maxBorrowing} from={0} />
         </p>
-        <p className="h-5 text-muted-foreground text-sm">
-          {!isBest && gap > 0 && `${formatAud(gap)} less than the most`}
+        <p className="min-h-5 text-muted-foreground text-sm">
+          {isBest && 'Lends the most'}
+          {isRunnerUp &&
+            `Same amount, higher rate (${result.interestRatePct}% vs ${top.interestRatePct}%)`}
+          {gap > 0 && `${formatAud(gap)} less than the most`}
         </p>
       </div>
 
@@ -245,7 +256,8 @@ export function Results() {
   if (!inputs || !result) return null;
 
   const { results, bestLenderIds } = result;
-  const best = results[0]?.maxBorrowing ?? 0;
+  const top = results[0];
+  const best = top?.maxBorrowing ?? 0;
 
   return (
     <div className="space-y-6">
@@ -286,15 +298,16 @@ export function Results() {
 
       {/* Side by side on wide screens, stacked on phones. */}
       <div className="grid gap-4 md:grid-cols-3">
-        {results.map((lenderResult, index) => (
-          <LenderCard
-            key={lenderResult.lenderId}
-            result={lenderResult}
-            isBest={bestLenderIds.includes(lenderResult.lenderId)}
-            best={best}
-            index={index}
-          />
-        ))}
+        {top &&
+          results.map((lenderResult, index) => (
+            <LenderCard
+              key={lenderResult.lenderId}
+              result={lenderResult}
+              isBest={bestLenderIds.includes(lenderResult.lenderId)}
+              top={top}
+              index={index}
+            />
+          ))}
       </div>
 
       {results.length > 0 && <Breakdown results={results} />}

@@ -319,16 +319,27 @@ describe('compareLenders', () => {
     expect(bestLenderIds).toEqual(['c']);
   });
 
-  it('names every lender tied on the highest amount (case 2)', () => {
+  it('breaks a tie on the amount by the lower interest rate (case 2)', () => {
     const { results, bestLenderIds } = compareLenders(case2, lenders);
 
-    // A and C both offer 935,000; A's repayment is lower, so it is first.
+    // A and C both offer 935,000; A's rate is lower, so it alone is best.
     expect(results.map((r) => r.lenderName)).toEqual([
       'Lender A',
       'Lender C',
       'Lender B',
     ]);
-    expect(bestLenderIds).toEqual(['a', 'c']);
+    expect(bestLenderIds).toEqual(['a']);
+  });
+
+  it('names several best lenders only when amount and rate both tie', () => {
+    const twin = { ...lenders[0], id: 'a2', name: 'Lender A2' };
+    const { results, bestLenderIds } = compareLenders(case2, [
+      ...lenders,
+      twin,
+    ]);
+
+    expect(results.map((r) => r.lenderId)).toEqual(['a', 'a2', 'c', 'b']);
+    expect(bestLenderIds).toEqual(['a', 'a2']);
   });
 
   it('still ranks when some lenders offer nothing (case 3)', () => {

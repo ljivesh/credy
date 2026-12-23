@@ -138,8 +138,9 @@ export function calculateForLender(
 
 /**
  * Every lender's result for one client, best first: the highest maximum
- * borrowing, and on a tie the lower monthly repayment (the same loan for
- * less). All lenders tied on the highest amount count as best.
+ * borrowing, and on a tie the lower interest rate (the same loan for
+ * less). The best lender is the first one; several share that only when
+ * they tie on both the amount and the rate.
  */
 export function compareLenders(
   inputs: ClientInputs,
@@ -150,16 +151,20 @@ export function compareLenders(
     .sort(
       (a, b) =>
         b.maxBorrowing - a.maxBorrowing ||
-        a.monthlyRepayment - b.monthlyRepayment ||
+        a.interestRatePct - b.interestRatePct ||
         a.lenderName.localeCompare(b.lenderName)
     );
 
-  const most = results[0]?.maxBorrowing ?? 0;
+  const top = results[0];
   // Nobody is "best" when no lender will lend anything.
   const bestLenderIds =
-    most > 0
+    top && top.maxBorrowing > 0
       ? results
-          .filter((result) => result.maxBorrowing === most)
+          .filter(
+            (result) =>
+              result.maxBorrowing === top.maxBorrowing &&
+              result.interestRatePct === top.interestRatePct
+          )
           .map((result) => result.lenderId)
       : [];
 

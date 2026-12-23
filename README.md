@@ -128,8 +128,10 @@ Assumptions where the brief is silent:
 - When the two limits are equal, servicing is named as the limit applied,
   matching the brief's $0 cases.
 - "The lender that offers the most" can be a tie (case 2: A and C both offer
-  $935,000). All tied lenders are marked best; the one with the lower
-  repayment is listed first. Nobody is best when every lender offers $0.
+  $935,000). The tie is broken by the lower interest rate, so A is best and
+  C is second. Several lenders are best only when amount and rate both tie.
+  Nobody is best when every lender offers $0. The tie-break is my choice;
+  the brief does not give one.
 - Amounts are JavaScript numbers, rounded to the cent only in the output,
   never between steps.
 
@@ -178,7 +180,8 @@ keeps each screen short without costing a broker ten clicks.
   the button and the answers are kept.
 - **Results** (`results.tsx`) replace the form: one card per lender with
   the maximum borrowing, monthly repayment, rate and which limit applied,
-  best first, with every tied best lender marked. Below, a table shows
+  best first. The best is marked; a lender offering the same amount at a
+  higher rate is marked "2nd best" with both rates shown. Below, a table shows
   each lender's working (expenses used, rental income counted, card
   commitment, surplus, both limits). "Edit details" goes back to the
   review step with the answers kept; the old result stays stored until

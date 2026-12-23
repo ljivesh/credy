@@ -48,11 +48,12 @@ export type LenderResult = z.infer<typeof lenderResultSchema>;
 
 /** Every lender's result for one client. */
 export const borrowingPowerSchema = z.object({
-  /** Best first: highest maxBorrowing, then lowest monthly repayment. */
+  /** Best first: highest maxBorrowing, then lowest interest rate. */
   results: z.array(lenderResultSchema),
   /**
-   * The lenders offering the most. More than one when they tie; empty when
-   * no lender will lend anything.
+   * The lender offering the most, at the lowest rate if several offer that
+   * amount. More than one only when amount and rate both tie; empty when no
+   * lender will lend anything.
    */
   bestLenderIds: z.array(z.string()),
 });
