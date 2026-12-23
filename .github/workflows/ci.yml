@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A newer push to the same branch cancels the run for the older one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Typecheck, lint, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # The tests run against a real database, the same Postgres as production.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: credy
+          POSTGRES_PASSWORD: credy
+          POSTGRES_DB: credy
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U credy -d credy"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://credy:credy@127.0.0.1:5432/credy
+      # Only for this throwaway database. Not a real secret.
+      BETTER_AUTH_SECRET: ci-only-secret-for-the-throwaway-test-database
+      BETTER_AUTH_URL: http://localhost:3000
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      API_URL: http://localhost:4000
+      # No LLM_* values: the assistant's tests use a fake model.
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Reads the pnpm version from package.json's `packageManager` field.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      # Also builds the workspace packages and generates the Prisma client.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply database migrations
+        run: pnpm db:deploy
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+  docker:
+    name: Build Docker images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # Builds the migrate, api and web images exactly as
+      # `docker compose up --build` does. Nothing is pushed.
+      - name: Build images
+        run: docker compose build
+        env:
+          # Compose refuses to read the file without it; nothing is started.
+          BETTER_AUTH_SECRET: ci-only-secret-for-the-throwaway-test-database

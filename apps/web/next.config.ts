@@ -9,6 +9,12 @@ config({ path: path.resolve(process.cwd(), '../../.env'), quiet: true });
 const apiUrl = process.env.API_URL ?? 'http://localhost:4000';
 
 const nextConfig: NextConfig = {
+  // The Docker image is built with NEXT_OUTPUT=standalone: Next.js then
+  // writes a self-contained server with only the files it needs. The
+  // tracing root is the repo root, so the workspace packages are included.
+  output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
+  outputFileTracingRoot: path.resolve(process.cwd(), '../..'),
+
   // The browser calls /api/backend/..., and Next.js forwards the request to
   // the NestJS API. Same origin for the browser, so the session cookie is
   // sent along and no CORS setup is needed.

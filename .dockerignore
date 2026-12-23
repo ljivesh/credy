@@ -1,0 +1,15 @@
+# Keep the build context small and secrets out of the images.
+.git
+.github
+.vscode
+**/node_modules
+**/.next
+**/dist
+**/*.tsbuildinfo
+packages/db/src/generated
+.env
+.env.*
+!.env.example
+Dockerfile
+docker-compose.yml
+README.md

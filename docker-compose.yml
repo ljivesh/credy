@@ -1,14 +1,19 @@
-# Local development database. Start with `pnpm db:up`.
+# The whole app: `docker compose up --build`, then http://localhost:3000.
+# For development only the database is needed: `pnpm db:up`.
+#
+# Values come from the .env file next to this one (copy .env.example).
+
 services:
   db:
     image: postgres:17-alpine
-    container_name: credy-db
+    container_name: ${COMPOSE_PROJECT_NAME:-credy}-db
     environment:
       POSTGRES_USER: credy
       POSTGRES_PASSWORD: credy
       POSTGRES_DB: credy
     ports:
-      - '127.0.0.1:5440:5432'
+      # Only reachable from this machine, for `pnpm dev` and the tests.
+      - '127.0.0.1:${CREDY_DB_PORT:-5440}:5432'
     volumes:
       - credy-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -16,6 +21,63 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Runs once and exits: applies the migrations and adds the three lenders.
+  migrate:
+    build:
+      context: .
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql://credy:credy@db:5432/credy
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      target: api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_PORT: 4000
+      DATABASE_URL: postgresql://credy:credy@db:5432/credy
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in .env}
+      BETTER_AUTH_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      # Optional. Without them the app runs and the assistant says it is
+      # not set up.
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+    # No published port: browsers reach the API only through the web app.
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:4000/health']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      target: web
+      args:
+        # Compiled into the web app, so changing them needs a rebuild.
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+        API_URL: http://api:4000
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://credy:credy@db:5432/credy
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in .env}
+      BETTER_AUTH_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+    ports:
+      - '${CREDY_WEB_PORT:-3000}:3000'
+    depends_on:
+      api:
+        condition: service_healthy
 
 volumes:
   credy-db-data:

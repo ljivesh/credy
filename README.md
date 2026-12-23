@@ -16,6 +16,51 @@ apps/api        NestJS 12 REST API (ESM), imports @credy/db
 
 One `.env` at the repo root is read by `apps/web`, `apps/api` and `packages/db`.
 
+## Run with Docker
+
+Needs only Docker. Builds and starts the database, the API and the web app:
+
+```bash
+cp .env.example .env      # then set BETTER_AUTH_SECRET (openssl rand -base64 32)
+docker compose up --build
+```
+
+Open http://localhost:3000 and sign up. The assistant needs `LLM_API_KEY`,
+`LLM_BASE_URL` and `LLM_MODEL` in `.env`; without them everything else works.
+
+| Service | What it is |
+| --- | --- |
+| `db` | PostgreSQL 17, data in a named volume |
+| `migrate` | Runs once: applies the migrations, adds the three lenders, exits |
+| `api` | The NestJS API. No published port: only the web app reaches it |
+| `web` | The Next.js app on port 3000 (`CREDY_WEB_PORT` to change) |
+
+- **Start order:** `api` waits for `migrate` to finish; `web` waits for the
+  API's health check.
+- **One `Dockerfile`, three targets.** A shared build stage installs and
+  compiles everything; `api` and `web` copy out only what they run.
+- **Small images:** `web` uses Next.js's standalone output (about 240 MB).
+  `api` is traced the same way by `apps/api/scripts/trace.mjs`, which
+  copies only the files `dist/main.js` loads (about 190 MB, against
+  1.5 GB for a plain production install).
+- **Both run as the `node` user**, not root. `.env` is never copied into
+  an image; secrets are given to the containers when they start.
+- **Fixed at build time:** `NEXT_PUBLIC_APP_URL` and the API address are
+  compiled into the web app. To serve it on another address, set
+  `NEXT_PUBLIC_APP_URL` in `.env` and rebuild.
+- **Make yourself admin:**
+  `docker compose run --rm migrate pnpm db:make-admin you@example.com`
+
+## CI
+
+`.github/workflows/ci.yml` runs on every push to `main` and on pull
+requests:
+
+1. **check:** installs, applies the migrations to a Postgres service, then
+   typecheck, lint, all tests and a full build. The assistant's tests use
+   a fake model, so CI needs no API key.
+2. **docker:** builds the three images with `docker compose build`.
+
 ## Run locally
 
 Needs Node 22.18+ (or 24), pnpm and Docker.
