@@ -81,6 +81,29 @@ function toOpenAiMessage(message: LlmMessage): OpenAiMessage {
   return { role: message.role, content: message.content };
 }
 
+/**
+ * How long one request to the model may take before it is given up on.
+ * A slow provider then becomes an error the broker sees, not a reply that
+ * hangs. The SDK's own default is 10 minutes.
+ */
+export const LLM_TIMEOUT_MS = 60_000;
+
+/**
+ * A provider error, made safe to log: only its HTTP status and message,
+ * with the API key removed should the provider echo it back. The original
+ * error object is dropped, since it can carry request headers.
+ */
+export function safeLlmError(error: unknown, apiKey: string): Error {
+  const status =
+    typeof error === 'object' && error !== null && 'status' in error
+      ? ` (HTTP ${String(error.status)})`
+      : '';
+  const message = error instanceof Error ? error.message : String(error);
+  return new Error(
+    `Model request failed${status}: ${message.replaceAll(apiKey, '[redacted]')}`
+  );
+}
+
 /** A model behind the OpenAI chat completions API (MiniMax, OpenAI, ...). */
 export class OpenAiLlm implements Llm {
   private readonly client: OpenAI;
@@ -89,10 +112,21 @@ export class OpenAiLlm implements Llm {
     this.client = new OpenAI({
       apiKey: config.apiKey,
       baseURL: config.baseURL,
+      timeout: LLM_TIMEOUT_MS,
+      // One retry on a dropped connection or a 5xx, then give up.
+      maxRetries: 1,
     });
   }
 
-  async *streamTurn({
+  async *streamTurn(turn: LlmTurn): AsyncIterable<LlmChunk> {
+    try {
+      yield* this.stream(turn);
+    } catch (error) {
+      throw safeLlmError(error, this.config.apiKey);
+    }
+  }
+
+  private async *stream({
     system,
     messages,
     tools,

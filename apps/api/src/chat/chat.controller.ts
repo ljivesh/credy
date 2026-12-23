@@ -90,7 +90,8 @@ export class ChatController {
       // An abort is the browser leaving, not a failure.
       if (!abort.signal.aborted) {
         this.logger.error('The reply failed', error);
-        // The real error stays in the log; it can name the provider or key.
+        // The details stay in the log, and never include the API key
+        // (see safeLlmError). The browser gets a plain message.
         send({
           type: 'error',
           message: 'The assistant could not answer. Try again.',
