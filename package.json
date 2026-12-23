@@ -7,17 +7,20 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "dev": "pnpm --filter @credy/web dev",
-    "build": "pnpm --filter @credy/db generate && pnpm --filter @credy/web build",
+    "dev": "pnpm -r --parallel --filter @credy/web --filter @credy/api dev",
+    "build": "pnpm -r build",
     "start": "pnpm --filter @credy/web start",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm --filter @credy/web lint",
     "test": "pnpm -r test",
     "db:up": "docker compose up -d --wait db",
     "db:down": "docker compose down",
-    "db:generate": "pnpm --filter @credy/db generate",
+    "db:generate": "pnpm --filter @credy/db build",
     "db:migrate": "pnpm --filter @credy/db migrate:dev",
     "db:deploy": "pnpm --filter @credy/db migrate:deploy",
-    "db:studio": "pnpm --filter @credy/db studio"
+    "db:studio": "pnpm --filter @credy/db studio",
+    "dev:web": "pnpm --filter @credy/web dev",
+    "dev:api": "pnpm --filter @credy/api dev",
+    "start:api": "pnpm --filter @credy/api start"
   }
 }

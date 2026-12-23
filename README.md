@@ -9,7 +9,7 @@ a NestJS API can be added next to it.
 ```
 apps/web        Next.js 16 app (React 19, Tailwind 3, shadcn/ui, better-auth)
 packages/db     Prisma schema, migrations and client, imported as @credy/db
-apps/api        not created yet: the NestJS API goes here and imports @credy/db
+apps/api        NestJS 12 REST API (ESM), imports @credy/db
 ```
 
 One `.env` at the repo root is read by both `apps/web` and `packages/db`.
@@ -23,20 +23,22 @@ cp .env.example .env      # then set BETTER_AUTH_SECRET (openssl rand -base64 32
 pnpm install              # also generates the Prisma client
 pnpm db:up                # PostgreSQL 17 on 127.0.0.1:5440
 pnpm db:deploy            # apply migrations
-pnpm dev                  # http://localhost:3000
+pnpm dev                  # web on http://localhost:3000, API on http://localhost:4000
 ```
 
 ## Scripts
 
 | Command | What it does |
 | --- | --- |
-| `pnpm dev` / `pnpm build` / `pnpm start` | Run, build or serve the web app |
+| `pnpm dev` | Run the web app and the API together (`dev:web`, `dev:api` for one) |
+| `pnpm build` | Build the db package, the API and the web app |
+| `pnpm start` / `pnpm start:api` | Serve the built web app / API |
 | `pnpm typecheck` | `tsc --noEmit` in every package |
 | `pnpm lint` | Biome check on `apps/web/src` |
 | `pnpm test` | Vitest in every package (needs the database running and migrated) |
 | `pnpm db:migrate` | Create and apply a migration after editing `schema.prisma` |
 | `pnpm db:deploy` | Apply existing migrations (CI, production) |
-| `pnpm db:generate` | Regenerate the Prisma client |
+| `pnpm db:generate` | Regenerate the Prisma client and recompile `@credy/db` |
 | `pnpm db:studio` | Open Prisma Studio |
 
 ## Database
@@ -53,6 +55,22 @@ The tests hit the real database:
 - `apps/web/src/lib/auth.test.ts`: sign up, sign in, session lookup, profile
   update, rate-limit rows and account deletion through better-auth's handler.
 
+## API
+
+`apps/api` is a NestJS service on port `API_PORT` (default 4000).
+
+- `GET /health`: the process is up.
+- `GET /health/db`: the database answers a query (503 if not).
+- `src/config/env.ts` validates environment variables at startup.
+- `src/prisma/prisma.module.ts` makes `PrismaClient` injectable in any module.
+- CORS allows `NEXT_PUBLIC_APP_URL`. Requests are not authenticated yet.
+
+Tests: `*.spec.ts` are unit tests, `test/*.e2e-spec.ts` boot the app against
+the real database.
+
+`@credy/db` is compiled to `packages/db/dist` on install. After changing
+`schema.prisma`, `pnpm db:migrate` then `pnpm db:generate`.
+
 ## Auth
 
 Email + password only, configured in `apps/web/src/lib/auth.ts`. There is no
@@ -66,6 +84,8 @@ Everything else is on its latest version as of 2026-12-23.
 - `prisma`, `@prisma/client`, `@prisma/adapter-pg` at 7.10.1: Prisma 8 no
   longer ships `@prisma/client`, and better-auth's Prisma adapter supports
   Prisma 5 to 7.
+- `typescript` at 6.x in `apps/api` only: the Nest CLI cannot build with
+  TypeScript 7 yet.
 - `tailwindcss` at 3.4: v4 replaces the config file and CSS pipeline, which
   would change the existing styles.
 - `hugeicons-react` at 0.3.0: 0.3.1 was published without its build output and

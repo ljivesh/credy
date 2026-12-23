@@ -52,3 +52,6 @@ packages/db/src/generated
 
 # written by `next dev` on every start
 apps/web/AGENTS.md
+
+# build output
+dist

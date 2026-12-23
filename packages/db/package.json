@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
   },
   "scripts": {
     "generate": "prisma generate",
@@ -13,7 +16,8 @@
     "studio": "prisma studio",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "postinstall": "prisma generate"
+    "postinstall": "pnpm run build",
+    "build": "prisma generate && tsc -p tsconfig.build.json"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
