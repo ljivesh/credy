@@ -1,5 +1,8 @@
 import { type Lender, lenderSchema } from '@credy/schemas';
-import { env } from '@/env';
+
+// Requests go to this app's own /api/backend path, which next.config.ts
+// forwards to the NestJS API. The session cookie travels with them.
+const API_BASE = '/api/backend';
 
 /** An error response (or no response) from the NestJS API. */
 export class ApiError extends Error {
@@ -17,7 +20,7 @@ export class ApiError extends Error {
 async function apiFetch(path: string, init?: RequestInit): Promise<unknown> {
   let res: Response;
   try {
-    res = await fetch(`${env.NEXT_PUBLIC_API_URL}${path}`, {
+    res = await fetch(`${API_BASE}${path}`, {
       ...init,
       headers: { 'Content-Type': 'application/json', ...init?.headers },
     });

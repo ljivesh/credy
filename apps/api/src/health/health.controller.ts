@@ -4,7 +4,10 @@ import {
   Get,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { Public } from '../auth/decorators.js';
 
+// Open to everyone: uptime checks and load balancers are not signed in.
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(private readonly db: PrismaClient) {}

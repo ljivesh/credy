@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@credy/auth": "workspace:*",
     "@credy/db": "workspace:*",
     "@credy/schemas": "workspace:*",
     "@hookform/resolvers": "^7.0.26",

@@ -8,7 +8,8 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const config = app.get<ConfigService<Env, true>>(ConfigService);
 
-  app.enableCors({ origin: config.get('NEXT_PUBLIC_APP_URL', { infer: true }) });
+  // No CORS: browsers reach the API through the web app's /api/backend
+  // proxy, never directly.
   // Reject request bodies with unknown or invalid fields once DTOs exist.
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true })

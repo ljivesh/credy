@@ -24,8 +24,6 @@ export const env = createEnv({
    */
   client: {
     NEXT_PUBLIC_APP_URL: z.string().url(),
-    /** Base URL of the NestJS API (apps/api), called from the browser. */
-    NEXT_PUBLIC_API_URL: z.string().url().default('http://localhost:4000'),
   },
 
   /**
@@ -40,7 +38,6 @@ export const env = createEnv({
     RATE_LIMIT_MAX_REQUESTS: process.env.RATE_LIMIT_MAX_REQUESTS,
     RATE_LIMIT_TIME_WINDOW: process.env.RATE_LIMIT_TIME_WINDOW,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
-    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
   },
   /**
    * Set `SKIP_ENV_VALIDATION` to skip validation, e.g. for Docker builds.

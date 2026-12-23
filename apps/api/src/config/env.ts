@@ -10,8 +10,10 @@ const envSchema = z.object({
     .default('development'),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   DATABASE_URL: z.url(),
-  // Origin of the web app, allowed by CORS.
-  NEXT_PUBLIC_APP_URL: z.url().default('http://localhost:3000'),
+  // The same two values the web app uses, so the API can read the session
+  // cookie the web app sets.
+  BETTER_AUTH_SECRET: z.string().min(32),
+  BETTER_AUTH_URL: z.url(),
 });
 
 export type Env = z.infer<typeof envSchema>;

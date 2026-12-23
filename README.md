@@ -10,6 +10,7 @@ a NestJS API can be added next to it.
 apps/web        Next.js 16 app (React 19, Tailwind 3, shadcn/ui, better-auth)
 packages/db     Prisma schema, migrations, seed and client, imported as @credy/db
 packages/schemas  Zod schemas shared by the web app and the API (@credy/schemas)
+packages/auth   better-auth settings shared by the web app and the API (@credy/auth)
 apps/api        NestJS 12 REST API (ESM), imports @credy/db
 ```
 
@@ -98,7 +99,10 @@ The tests hit the real database:
 - `GET /lenders`: every lender and its rules, sorted by name.
 - `src/config/env.ts` validates environment variables at startup.
 - `src/prisma/prisma.module.ts` makes `PrismaClient` injectable in any module.
-- CORS allows `NEXT_PUBLIC_APP_URL`. Requests are not authenticated yet.
+- `GET /me`: the signed-in user, as the API sees them.
+- Every route needs a signed-in user unless marked `@Public()` (only
+  `/health` is). See "API authentication" below.
+- No CORS: browsers reach the API through the web app's proxy.
 
 ### Calculator
 
@@ -158,9 +162,9 @@ keeps each screen short without costing a broker ten clicks.
 - **State:** Zustand (`src/lib/store/scenario-store.ts`) holds the draft,
   the current step and the last submitted inputs, in memory only, so
   leaving the page and coming back resumes where you were.
-- **API client:** `src/lib/api.ts` is the fetch wrapper for the NestJS API
-  (`NEXT_PUBLIC_API_URL`). The page does not call it yet: lenders are not
-  listed before calculating, they will appear with the results.
+- **API client:** `src/lib/api.ts` is the fetch wrapper for the NestJS API,
+  through the `/api/backend` proxy. The page does not call it yet: lenders
+  are not listed before calculating, they will appear with the results.
 - Code is in `apps/web/src/app/_components/calculator/`; the steps and
   their fields are listed in `steps.ts`.
 - Calculate only stores the inputs and shows a confirmation for now; there
@@ -188,7 +192,29 @@ come from better-auth's admin plugin, which adds `user.role` (`user` or
 - `/admin/lenders` lists the lenders, read-only for now.
 - The plugin also adds ban and impersonation columns and the
   `/api/auth/admin/*` endpoints (admins only). The app does not use them yet.
-- The NestJS API does not check sessions or roles yet.
+
+### API authentication
+
+The web app signs users in; the NestJS API recognises the same session.
+
+- `packages/auth` holds the better-auth options both sides must agree on
+  (database, secret, session and cookie settings). The web app and the API
+  each build a better-auth instance from them, so a cookie set by the web app
+  verifies in the API. The API's instance mounts no auth routes.
+- `apps/api/src/auth/session.guard.ts` is a global guard. It asks better-auth
+  for the session behind the request's cookie (signature and expiry are
+  checked there) and answers 401 without one. `@Public()` opens a route,
+  `@AdminOnly()` restricts it to admins (403 otherwise), and
+  `@CurrentUser()` hands the user to a handler.
+- The browser never calls the API directly. It calls `/api/backend/...` on
+  the web app, and `next.config.ts` forwards that to `API_URL`. Same origin
+  means the cookie is sent along and CORS is not needed. `API_URL` is read
+  when the web app is built.
+- The API needs `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` with the same
+  values as the web app.
+- Trade-off: better-auth keeps a signed copy of the session in a cookie for
+  5 minutes to avoid a database query per request. A signed-out or demoted
+  user can therefore still be accepted by the API for up to 5 minutes.
 
 ## Pinned packages
 

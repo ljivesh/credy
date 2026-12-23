@@ -5,10 +5,12 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
+import { createTestUser } from './helpers.js';
 
 // Boots the whole app against the real database.
 describe('lenders (e2e)', () => {
   let app: INestApplication<App>;
+  let user: Awaited<ReturnType<typeof createTestUser>>;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -18,14 +20,19 @@ describe('lenders (e2e)', () => {
     await seedLenders(moduleRef.get(PrismaClient));
     app = moduleRef.createNestApplication();
     await app.init();
+    user = await createTestUser(app);
   });
 
   afterAll(async () => {
+    await user.remove();
     await app.close();
   });
 
   it('GET /lenders returns valid lenders with plain numbers', async () => {
-    const res = await request(app.getHttpServer()).get('/lenders').expect(200);
+    const res = await request(app.getHttpServer())
+      .get('/lenders')
+      .set('Cookie', user.cookie)
+      .expect(200);
 
     // Every item matches the shared schema (numbers, not Decimal strings).
     const lenders = lenderSchema.array().parse(res.body);
@@ -37,7 +44,10 @@ describe('lenders (e2e)', () => {
   });
 
   it('GET /lenders is sorted by name', async () => {
-    const res = await request(app.getHttpServer()).get('/lenders').expect(200);
+    const res = await request(app.getHttpServer())
+      .get('/lenders')
+      .set('Cookie', user.cookie)
+      .expect(200);
     const names: string[] = res.body.map((l: { name: string }) => l.name);
 
     // Only the seed lenders are compared, so other rows cannot break this.
