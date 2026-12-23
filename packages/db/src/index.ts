@@ -18,3 +18,6 @@ export function createPrismaClient(connectionString: string): PrismaClient {
 export function newId(): string {
   return nanoid();
 }
+
+export { toLender } from './lender.js';
+export { SEED_LENDERS, seedLenders } from './seed.js';

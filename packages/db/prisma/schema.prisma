@@ -83,3 +83,27 @@ model RateLimit {
 
   @@map("rate_limit")
 }
+
+// One lender's assessment rules. The calculator reads these rows, so a new
+// lender is a new row, not a code change. Columns ending in Pct hold a
+// percentage as written (6.09 means 6.09%). Dollar amounts are per month.
+model Lender {
+  id                      String   @id @default(nanoid())
+  name                    String   @unique
+  interestRatePct         Decimal  @db.Decimal(5, 2)
+  // Added to the interest rate when working out the servicing limit.
+  assessmentBufferPct     Decimal  @db.Decimal(5, 2)
+  // Share of rental income counted as income.
+  rentalIncomeSharePct    Decimal  @db.Decimal(5, 2)
+  // Share of total credit card limits counted as a monthly commitment.
+  cardCommitmentPct       Decimal  @db.Decimal(5, 2)
+  minExpensesSingle       Int
+  minExpensesCouple       Int
+  minExpensesPerDependant Int
+  // Maximum debt as a multiple of gross annual income.
+  maxDti                  Decimal  @db.Decimal(4, 2)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  @@map("lender")
+}

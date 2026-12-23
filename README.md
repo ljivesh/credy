@@ -8,7 +8,8 @@ a NestJS API can be added next to it.
 
 ```
 apps/web        Next.js 16 app (React 19, Tailwind 3, shadcn/ui, better-auth)
-packages/db     Prisma schema, migrations and client, imported as @credy/db
+packages/db     Prisma schema, migrations, seed and client, imported as @credy/db
+packages/schemas  Zod schemas shared by the web app and the API (@credy/schemas)
 apps/api        NestJS 12 REST API (ESM), imports @credy/db
 ```
 
@@ -23,6 +24,7 @@ cp .env.example .env      # then set BETTER_AUTH_SECRET (openssl rand -base64 32
 pnpm install              # also generates the Prisma client
 pnpm db:up                # PostgreSQL 17 on 127.0.0.1:5440
 pnpm db:deploy            # apply migrations
+pnpm db:seed              # add the three lenders
 pnpm dev                  # web on http://localhost:3000, API on http://localhost:4000
 ```
 
@@ -31,22 +33,44 @@ pnpm dev                  # web on http://localhost:3000, API on http://localhos
 | Command | What it does |
 | --- | --- |
 | `pnpm dev` | Run the web app and the API together (`dev:web`, `dev:api` for one) |
-| `pnpm build` | Build the db package, the API and the web app |
+| `pnpm build` | Build the shared packages, the API and the web app |
 | `pnpm start` / `pnpm start:api` | Serve the built web app / API |
 | `pnpm typecheck` | `tsc --noEmit` in every package |
 | `pnpm lint` | Biome check on `apps/web/src` |
 | `pnpm test` | Vitest in every package (needs the database running and migrated) |
 | `pnpm db:migrate` | Create and apply a migration after editing `schema.prisma` |
 | `pnpm db:deploy` | Apply existing migrations (CI, production) |
+| `pnpm db:seed` | Add the three lenders from the brief (skips ones already there) |
 | `pnpm db:generate` | Regenerate the Prisma client and recompile `@credy/db` |
 | `pnpm db:studio` | Open Prisma Studio |
 
 ## Database
 
-`packages/db/prisma/schema.prisma` has five tables: `user`, `session`,
-`account` and `verification` (owned by better-auth) and `rate_limit` (backs
-better-auth's rate limiter). Add your own models to the same file and run
-`pnpm db:migrate`.
+`packages/db/prisma/schema.prisma` has six tables: `user`, `session`,
+`account` and `verification` (owned by better-auth), `rate_limit` (backs
+better-auth's rate limiter) and `lender`. Add your own models to the same
+file and run `pnpm db:migrate`.
+
+### Lenders
+
+Each lender's rules are one row in `lender`, so adding a lender needs no code
+change. Percentages are stored as written in the brief (`6.09` means 6.09%)
+in `Decimal(5, 2)` columns; minimum living expenses are whole dollars per
+month. `toLender()` from `@credy/db` turns a row into plain numbers.
+
+`pnpm db:seed` adds Lender A, B and C (data in `packages/db/src/seed.ts`). It
+matches by name and leaves existing lenders alone, so it is safe to run again
+and never overwrites edited rules.
+
+### Validation schemas
+
+`packages/schemas` holds the Zod schemas, so the web form and the API
+validate with the same rules and error messages:
+
+- `lenderRulesSchema` / `lenderSchema`: a lender's rules (used by the seed).
+- `clientInputsSchema`: the client details from section 1 of the brief
+  (no negative amounts, whole-number dependants, loan term 1 to 40 years,
+  default 30).
 
 Every primary key is a [nanoid](https://github.com/ai/nanoid) (21 URL-safe
 characters). Give new models `id String @id @default(nanoid())` and Prisma
@@ -58,6 +82,8 @@ The tests hit the real database:
 
 - `packages/db/test/db.test.ts`: Prisma CRUD, unique and foreign-key
   constraints, cascade deletes.
+- `packages/db/test/lender.test.ts`: the seed stores the brief's exact rules
+  and is repeatable; decimals, unique names.
 - `apps/web/src/lib/auth.test.ts`: sign up, sign in, session lookup, profile
   update, rate-limit rows and account deletion through better-auth's handler.
 

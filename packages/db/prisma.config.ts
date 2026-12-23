@@ -9,6 +9,8 @@ export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
     path: 'prisma/migrations',
+    // `prisma db seed` runs this. It also loads the root .env (see above).
+    seed: 'node prisma/seed.ts',
   },
   datasource: {
     // Not `env()` from prisma/config: that throws when the variable is missing,

@@ -17,9 +17,11 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "postinstall": "pnpm run build",
-    "build": "prisma generate && tsc -p tsconfig.build.json"
+    "build": "prisma generate && tsc -p tsconfig.build.json",
+    "seed": "pnpm run build && prisma db seed"
   },
   "dependencies": {
+    "@credy/schemas": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "nanoid": "^6.0.2"

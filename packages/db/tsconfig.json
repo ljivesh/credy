@@ -9,5 +9,5 @@
     "esModuleInterop": true,
     "types": ["node"]
   },
-  "include": ["src", "prisma.config.ts", "test"]
+  "include": ["src", "prisma", "prisma.config.ts", "test"]
 }
