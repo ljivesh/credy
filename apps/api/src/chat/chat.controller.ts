@@ -24,7 +24,8 @@ export class ChatController {
 
   /**
    * The assistant's reply to a conversation, streamed as server-sent events:
-   * `data: {"type":"delta","text":"..."}` as the model writes, then one
+   * `data: {"type":"delta","text":"..."}` as the model writes and
+   * `data: {"type":"tool",...}` as it uses a tool, then one
    * `data: {"type":"done"}` or `data: {"type":"error","message":"..."}`.
    *
    * Problems found before the stream starts (not signed in, bad body, no
@@ -56,17 +57,14 @@ export class ChatController {
       res.write(`data: ${JSON.stringify(event)}\n\n`);
 
     try {
-      for await (const text of this.chat.streamReply(
-        body.messages,
-        abort.signal
-      )) {
-        send({ type: 'delta', text });
+      for await (const event of this.chat.reply(body, abort.signal)) {
+        send(event);
       }
       send({ type: 'done' });
     } catch (error) {
       // An abort is the browser leaving, not a failure.
       if (!abort.signal.aborted) {
-        this.logger.error('The model request failed', error);
+        this.logger.error('The reply failed', error);
         // The real error stays in the log; it can name the provider or key.
         send({
           type: 'error',

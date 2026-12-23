@@ -1,7 +1,8 @@
 import {
   type BorrowingPower,
   borrowingPowerSchema,
-  type ChatMessage,
+  type ChatEvent,
+  type ChatRequest,
   type ClientInputs,
   chatEventSchema,
   type Lender,
@@ -126,20 +127,23 @@ export async function deleteScenario(id: string): Promise<void> {
   await apiFetch(`/scenarios/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
+/** The events that carry part of a reply: text, or a tool being used. */
+export type ChatProgress = Extract<ChatEvent, { type: 'delta' | 'tool' }>;
+
 /**
- * Sends the conversation to the assistant and calls `onDelta` with each
+ * Sends the conversation to the assistant and calls `onProgress` with each
  * piece of the reply as it arrives. Resolves when the reply is complete;
  * throws ApiError if it fails or is cut short. Abort `signal` to stop.
  */
 export async function streamChat(
-  messages: ChatMessage[],
-  onDelta: (text: string) => void,
+  request: ChatRequest,
+  onProgress: (event: ChatProgress) => void,
   signal: AbortSignal
 ): Promise<void> {
   const res = await fetch(`${API_BASE}/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages }),
+    body: JSON.stringify(request),
     signal,
   });
   // Before the stream starts, problems arrive as ordinary JSON errors.
@@ -166,9 +170,9 @@ export async function streamChat(
 
     for (const payload of payloads) {
       const event = chatEventSchema.parse(JSON.parse(payload));
-      if (event.type === 'delta') onDelta(event.text);
       if (event.type === 'error') throw new ApiError(event.message, 200);
       if (event.type === 'done') return;
+      onProgress(event);
     }
   }
   // The connection closed without a `done` event.

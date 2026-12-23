@@ -7,6 +7,7 @@ import {
   Sparkles,
   Square,
   SquarePen,
+  User,
   X,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -22,13 +23,25 @@ import {
   PromptInputTextarea,
 } from '@/app/_components/prompt-kit/prompt-input';
 import { Button } from '@/app/_components/ui/button';
+import { describeHousehold } from '@/lib/client-summary';
 import { useChatStore } from '@/lib/store/chat-store';
+import { useScenarioStore } from '@/lib/store/scenario-store';
+import { ToolUses } from './tool-uses';
 
-const SUGGESTIONS = [
+/** Shown when there is no client on screen: questions about concepts. */
+const GENERAL_SUGGESTIONS = [
   'What is an assessment rate buffer?',
-  'Why would a lender use its own living expense figure?',
+  'How do the three lenders differ?',
   'How does a debt-to-income limit cap borrowing?',
   'Why do lenders count only part of rental income?',
+];
+
+/** Shown when a client has been calculated: questions about them. */
+const CLIENT_SUGGESTIONS = [
+  'Which lender is best for this client, and why?',
+  'What is holding their borrowing back?',
+  'What if they close their credit cards?',
+  'What if the loan term were 25 years?',
 ];
 
 /**
@@ -47,6 +60,10 @@ export function AssistantPanel() {
   const stop = useChatStore((state) => state.stop);
   const reset = useChatStore((state) => state.reset);
   const close = useChatStore((state) => state.close);
+  // The client last calculated in the Calculator; the assistant is told
+  // about them with every question.
+  const client = useScenarioStore((state) => state.inputs);
+  const scenarioName = useScenarioStore((state) => state.scenario?.name);
   const [draft, setDraft] = useState('');
 
   if (!isOpen) return null;
@@ -99,23 +116,28 @@ export function AssistantPanel() {
       {isEmpty ? (
         <div className="flex min-h-0 flex-1 flex-col justify-end gap-4 overflow-y-auto p-4">
           <div className="space-y-1">
-            <h3 className="font-semibold text-lg">Ask about lending</h3>
+            <h3 className="font-semibold text-lg">
+              {client ? 'Ask about this client' : 'Ask about lending'}
+            </h3>
             <p className="text-muted-foreground text-sm">
-              Serviceability, buffers, expenses and limits. For a client's
-              actual figures, use the Calculator.
+              {client
+                ? 'Every figure comes from the calculator, including what-ifs.'
+                : "Give it a client's details, or calculate one first, and it can run the numbers."}
             </p>
           </div>
           <div className="grid gap-2">
-            {SUGGESTIONS.map((suggestion) => (
-              <button
-                key={suggestion}
-                type="button"
-                onClick={() => void send(suggestion)}
-                className="rounded-xl border bg-card px-3 py-2.5 text-left text-sm transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {suggestion}
-              </button>
-            ))}
+            {(client ? CLIENT_SUGGESTIONS : GENERAL_SUGGESTIONS).map(
+              (suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => void send(suggestion)}
+                  className="rounded-xl border bg-card px-3 py-2.5 text-left text-sm transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {suggestion}
+                </button>
+              )
+            )}
           </div>
         </div>
       ) : (
@@ -129,18 +151,22 @@ export function AssistantPanel() {
                   </MessageContent>
                 </Message>
               ) : (
-                <Message key={message.id}>
-                  <MessageContent
-                    markdown
-                    className="min-w-0 bg-transparent p-0 text-sm"
-                  >
-                    {message.content}
-                  </MessageContent>
+                <Message key={message.id} className="flex-col gap-2">
+                  <ToolUses tools={message.tools ?? []} />
+                  {message.content.trim() && (
+                    <MessageContent
+                      markdown
+                      className="min-w-0 bg-transparent p-0 text-sm"
+                    >
+                      {message.content}
+                    </MessageContent>
+                  )}
                 </Message>
               )
             )}
 
-            {status === 'waiting' && (
+            {/* Until the first words arrive, including while tools run. */}
+            {isBusy && !messages.at(-1)?.content.trim() && (
               <Message>
                 <TypingLoader className="h-6" />
               </Message>
@@ -167,6 +193,14 @@ export function AssistantPanel() {
       )}
 
       <div className="shrink-0 space-y-2 p-4 pt-2">
+        {client && (
+          <p className="flex items-center gap-1.5 px-1 text-muted-foreground text-xs">
+            <User aria-hidden className="size-3.5 shrink-0" />
+            <span className="truncate">
+              Client: {scenarioName ?? describeHousehold(client)}
+            </span>
+          </p>
+        )}
         <PromptInput
           value={draft}
           onValueChange={setDraft}
@@ -174,7 +208,9 @@ export function AssistantPanel() {
           isLoading={isBusy}
         >
           <PromptInputTextarea
-            placeholder="Ask about lending…"
+            placeholder={
+              client ? 'Ask about this client…' : 'Ask about lending…'
+            }
             aria-label="Message the assistant"
             maxLength={CHAT_MESSAGE_MAX}
             // The panel appears because the broker asked for it.

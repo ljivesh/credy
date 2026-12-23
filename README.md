@@ -184,27 +184,44 @@ the time. `apps/api/src/scenarios/`, table `scenario`.
 
 ### Assistant (chat)
 
-`POST /chat` answers a conversation with a language model.
-`apps/api/src/chat/`.
+`POST /chat` answers a conversation with a language model that can run
+the calculator. `apps/api/src/chat/`.
 
 - **Model:** called through the OpenAI chat completions API with the
   `openai` SDK, so any compatible provider works. It is set with
   `LLM_API_KEY`, `LLM_BASE_URL` and `LLM_MODEL` (developed against
   MiniMax). Without them the API still runs and `/chat` answers 503.
-- **One seam:** `llm.ts` defines a small `Llm` interface (stream a reply
-  for a system prompt and messages). `OpenAiLlm` implements it; tests
-  inject a fake, so they need no key or network.
-- **Request:** `{ messages: [{ role, content }] }`, the whole conversation,
-  ending with the user's message. Only `user` and `assistant` roles are
-  accepted; the system prompt lives in the API (`chat.service.ts`) and
-  cannot be sent by the browser. The API stores no chat history.
-- **Response:** server-sent events. `{"type":"delta","text":"..."}` as the
-  model writes, then one `{"type":"done"}` or
-  `{"type":"error","message":"..."}`. Provider errors are logged, never
-  sent to the browser. If the browser disconnects, the model request is
-  cancelled.
-- **Not yet:** the assistant has no tools, so the system prompt forbids it
-  from giving borrowing figures. The calculator tool is the next step.
+- **One seam:** `llm.ts` defines a small `Llm` interface: one model turn
+  in, text and tool calls out. `OpenAiLlm` implements it, including
+  putting together tool calls that arrive in pieces. Tests inject a fake,
+  so they need no key or network.
+- **Tools** (`tools.ts`):
+  - `calculate_borrowing_power` runs `CalculatorService`, the same code as
+    the Calculate button. Its parameters are generated from
+    `clientInputsSchema`, and the model's arguments are validated with
+    that schema before anything runs.
+  - `get_lender_rules` returns each lender's rules from the database.
+- **The model never does the maths.** The system prompt
+  (`system-prompt.ts`) explains how Credy calculates and says every
+  amount, limit and repayment must come from the tool. A what-if is the
+  tool run again with changed details.
+- **Agent loop** (`chat.service.ts`): ask the model; if it asks for tools,
+  run them, add the results to the conversation and ask again; stop when
+  it answers. At most 6 model turns per reply.
+- **Bad tool calls do not crash the reply.** Invalid details, arguments
+  that are not JSON, or a tool that does not exist go back to the model
+  as the tool's answer, so it can correct itself or ask the broker.
+- **Request:** `{ messages, client? }`. `messages` is the conversation,
+  ending with the user's message; only `user` and `assistant` roles are
+  accepted, so the browser cannot send a system prompt or a fake tool
+  result. `client` is the client on screen, validated with
+  `clientInputsSchema` (numbers and one enum, no free text), and is added
+  to the system prompt.
+- **Response:** server-sent events: `delta` (text), `tool` (a tool
+  started, finished or failed), then one `done` or `error`. Provider
+  errors are logged, never sent to the browser. If the browser
+  disconnects, the model request is cancelled.
+- The API stores no chat history yet.
 
 ## Calculator page
 
@@ -266,6 +283,11 @@ client's figures stay on screen beside the conversation.
   the page. It has New chat, Stop, Try again and Close (also Escape).
   Closing hides it without ending the conversation.
 - Both are mounted once in `src/app/(dashboard)/layout.tsx`.
+- **Client on screen:** once a client has been calculated, their details
+  are sent with each question, the panel names them above the message
+  box, and the suggested questions are about them.
+- **Tool chips** (`tool-uses.tsx`): each reply shows which tools ran
+  ("Ran the calculator"), so the broker can see where a figure came from.
 - **Components:** `src/app/_components/prompt-kit/` holds the chat
   building blocks (scrolling container, message, prompt box, markdown)
   taken from [prompt-kit](https://www.prompt-kit.com) and trimmed: no code

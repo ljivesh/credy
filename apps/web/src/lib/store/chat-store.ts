@@ -1,10 +1,20 @@
-import type { ChatMessage } from '@credy/schemas';
+import type { ChatMessage, ChatToolName } from '@credy/schemas';
 import { create } from 'zustand';
 import { ApiError, streamChat } from '@/lib/api';
+import { useScenarioStore } from './scenario-store';
+
+/** One use of a tool by the assistant while writing a reply. */
+export interface ToolUse {
+  id: string;
+  name: ChatToolName;
+  status: 'started' | 'finished' | 'failed';
+}
 
 /** A message on screen. The id is only for React's list keys. */
 export interface DisplayMessage extends ChatMessage {
   id: string;
+  /** The tools the assistant used for this reply, in order. */
+  tools?: ToolUse[];
 }
 
 interface ChatState {
@@ -49,14 +59,19 @@ function errorMessage(error: unknown): string {
 export const useChatStore = create<ChatState>()((set, get) => {
   /** Requests a reply to the messages already in the store. */
   async function requestReply() {
-    const history = get().messages.map(({ role, content }) => ({
-      role,
-      content,
-    }));
+    // Only text goes back to the API. A reply that was stopped before any
+    // text arrived has nothing to send.
+    const history = get()
+      .messages.filter((message) => message.content.trim())
+      .map(({ role, content }) => ({ role, content }));
+    // The client last calculated in the Calculator, if there is one, so
+    // the assistant knows who "this client" is.
+    const client = useScenarioStore.getState().inputs ?? undefined;
     const reply: DisplayMessage = {
       id: crypto.randomUUID(),
       role: 'assistant',
       content: '',
+      tools: [],
     };
     inFlight = new AbortController();
     const { signal } = inFlight;
@@ -64,9 +79,18 @@ export const useChatStore = create<ChatState>()((set, get) => {
 
     try {
       await streamChat(
-        history,
-        (text) => {
-          reply.content += text;
+        { messages: history, client },
+        (event) => {
+          if (event.type === 'delta') {
+            reply.content += event.text;
+          } else {
+            // `started` adds the tool; `finished` / `failed` update it.
+            const { type: _type, ...tool } = event;
+            reply.tools = [
+              ...(reply.tools ?? []).filter((used) => used.id !== tool.id),
+              tool,
+            ];
+          }
           set((state) => ({
             status: 'streaming',
             // Replace the reply if it is already shown, otherwise add it.

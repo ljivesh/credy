@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { clientInputsSchema } from './client-inputs.js';
 
 export const CHAT_MESSAGE_MAX = 8000;
 export const CHAT_HISTORY_MAX = 50;
@@ -18,11 +19,23 @@ export const chatMessageSchema = z.object({
     ),
 });
 
+/** The tools the assistant can use. The names are shown to no one; the web app labels them. */
+export const chatToolNameSchema = z.enum([
+  'calculate_borrowing_power',
+  'get_lender_rules',
+]);
+
 /**
  * What the browser sends to POST /chat: the whole conversation so far,
  * ending with the user's new message. The API keeps no chat history.
  */
 export const chatRequestSchema = z.object({
+  /**
+   * The client the broker has on screen, if any, so "this client" and
+   * "what if they..." questions have something to refer to. Only the
+   * validated details are accepted, never free text.
+   */
+  client: clientInputsSchema.optional(),
   messages: z
     .array(chatMessageSchema, { error: 'Messages are required' })
     .min(1, 'Send at least one message')
@@ -33,15 +46,24 @@ export const chatRequestSchema = z.object({
 });
 
 /**
- * One event of the reply stream. The API sends a run of `delta` events with
- * the next piece of text, then exactly one `done` or `error`.
+ * One event of the reply stream. The API sends `delta` events with the next
+ * piece of text and `tool` events as the assistant uses its tools, then
+ * exactly one `done` or `error`.
  */
 export const chatEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('delta'), text: z.string() }),
+  z.object({
+    type: z.literal('tool'),
+    /** Identifies one use of a tool: `started` then `finished` or `failed`. */
+    id: z.string(),
+    name: chatToolNameSchema,
+    status: z.enum(['started', 'finished', 'failed']),
+  }),
   z.object({ type: z.literal('done') }),
   z.object({ type: z.literal('error'), message: z.string() }),
 ]);
 
 export type ChatMessage = z.infer<typeof chatMessageSchema>;
 export type ChatRequest = z.infer<typeof chatRequestSchema>;
+export type ChatToolName = z.infer<typeof chatToolNameSchema>;
 export type ChatEvent = z.infer<typeof chatEventSchema>;

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CalculatorModule } from '../calculator/calculator.module.js';
 // ConfigService must be a real import, not `import type`: it is an
 // injection token at runtime.
 import { ConfigService } from '@nestjs/config';
@@ -6,11 +7,15 @@ import type { Env } from '../config/env.js';
 import { ChatController } from './chat.controller.js';
 import { ChatService } from './chat.service.js';
 import { LLM, type Llm, OpenAiLlm } from './llm.js';
+import { ChatTools } from './tools.js';
 
 @Module({
+  // For CalculatorService: the assistant's calculator tool runs it.
+  imports: [CalculatorModule],
   controllers: [ChatController],
   providers: [
     ChatService,
+    ChatTools,
     {
       provide: LLM,
       inject: [ConfigService],
