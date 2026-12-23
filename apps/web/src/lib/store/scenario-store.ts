@@ -52,6 +52,8 @@ interface ScenarioState {
   forgetScenario: (id: string) => void;
   /** Back to the form, on the given step, keeping every answer. */
   editDetails: (step: number) => void;
+  /** Leaves the form without calculating: the last result and its inputs return. */
+  backToResults: () => void;
   clear: () => void;
 }
 
@@ -105,6 +107,14 @@ export const useScenarioStore = create<ScenarioState>()((set) => ({
         : {}
     ),
   editDetails: (step) => set({ view: 'form', step }),
+  backToResults: () =>
+    set((state) =>
+      // Edits made since the last calculation are dropped, so the form and
+      // the result on screen never disagree.
+      state.inputs && state.result
+        ? { view: 'results', draft: state.inputs }
+        : {}
+    ),
   clear: () =>
     set({
       draft: null,

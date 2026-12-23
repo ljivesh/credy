@@ -216,7 +216,8 @@ keeps each screen short without costing a broker ten clicks.
   review step with the answers kept; the old result stays stored until
   the next Calculate replaces it.
 - **Saving:** "Save" on the results asks for a name and stores the
-  scenario. `/scenarios` lists them with Open and Delete. An opened
+  scenario. `/scenarios` shows them as cards (client, best lender, every
+  lender's amount); clicking a card opens it, and each has Delete. An opened
   scenario shows its saved result; after editing and recalculating, the
   button becomes "Save changes". If lender rules changed since the result
   was saved, a notice offers "Recalculate".

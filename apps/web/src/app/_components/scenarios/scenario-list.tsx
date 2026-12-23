@@ -2,13 +2,12 @@
 
 import type { Scenario } from '@credy/schemas';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Trash2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { LAST_STEP } from '@/app/_components/calculator/steps';
-import { Badge } from '@/app/_components/ui/badge';
 import { Button } from '@/app/_components/ui/button';
 import {
   Dialog,
@@ -19,28 +18,11 @@ import {
   DialogTitle,
 } from '@/app/_components/ui/dialog';
 import { Skeleton } from '@/app/_components/ui/skeleton';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/app/_components/ui/table';
 import { deleteScenario, fetchScenarios } from '@/lib/api';
-import { describeHousehold } from '@/lib/client-summary';
-import { formatDay } from '@/lib/dates';
-import { formatAud } from '@/lib/money';
 import { useScenarioStore } from '@/lib/store/scenario-store';
+import { ScenarioCard } from './scenario-card';
 
-/** "Lender A · $935,000", or a dash when no lender would lend. */
-function bestOffer({ result }: Scenario): string {
-  const top = result.results[0];
-  if (!top || top.maxBorrowing === 0) return 'No lender will lend';
-  return `${top.lenderName} · ${formatAud(top.maxBorrowing)}`;
-}
-
-/** The signed-in user's saved scenarios, with Open and Delete. */
+/** The signed-in user's saved scenarios as cards, with Open and Delete. */
 export function ScenarioList() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -72,11 +54,14 @@ export function ScenarioList() {
 
   if (scenarios.isPending) {
     return (
-      <div className="space-y-2" aria-busy="true">
+      <div
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+        aria-busy="true"
+      >
         <span className="sr-only">Loading scenarios</span>
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-56 w-full rounded-xl" />
+        <Skeleton className="h-56 w-full rounded-xl" />
+        <Skeleton className="h-56 w-full rounded-xl" />
       </div>
     );
   }
@@ -116,67 +101,15 @@ export function ScenarioList() {
 
   return (
     <>
-      <div className="overflow-x-auto rounded-xl border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Client</TableHead>
-              <TableHead>Best lender</TableHead>
-              <TableHead>Saved</TableHead>
-              <TableHead>
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {scenarios.data.map((scenario) => (
-              <TableRow key={scenario.id}>
-                <TableCell className="font-medium">
-                  {scenario.name}
-                  {scenario.lendersChanged && (
-                    <Badge
-                      variant="outline"
-                      className="ml-2 border-amber-500/50 font-normal"
-                    >
-                      Lender rules changed
-                    </Badge>
-                  )}
-                </TableCell>
-                <TableCell className="whitespace-nowrap text-muted-foreground">
-                  {describeHousehold(scenario.inputs)}
-                </TableCell>
-                <TableCell className="whitespace-nowrap tabular-nums">
-                  {bestOffer(scenario)}
-                </TableCell>
-                <TableCell className="whitespace-nowrap text-muted-foreground">
-                  {formatDay(scenario.updatedAt)}
-                </TableCell>
-                <TableCell>
-                  <div className="flex justify-end gap-1">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => onOpen(scenario)}
-                    >
-                      Open
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`Delete ${scenario.name}`}
-                      onClick={() => setToDelete(scenario)}
-                    >
-                      <Trash2 />
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {scenarios.data.map((scenario) => (
+          <ScenarioCard
+            key={scenario.id}
+            scenario={scenario}
+            onOpen={() => onOpen(scenario)}
+            onDelete={() => setToDelete(scenario)}
+          />
+        ))}
       </div>
 
       <Dialog

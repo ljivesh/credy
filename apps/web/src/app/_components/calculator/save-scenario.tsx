@@ -61,9 +61,10 @@ export function SaveScenario() {
 
   if (scenario && isSaved) {
     return (
-      <span className="flex items-center gap-1.5 px-2 text-muted-foreground text-sm">
-        <Check className="size-4" /> Saved
-      </span>
+      // Same size as the Save button it replaces, so nothing shifts.
+      <Button type="button" size="sm" variant="outline" disabled>
+        <Check /> Saved
+      </Button>
     );
   }
 

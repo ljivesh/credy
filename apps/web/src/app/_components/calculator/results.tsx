@@ -1,7 +1,7 @@
 'use client';
 
 import type { ClientInputs, LenderResult } from '@credy/schemas';
-import { Pencil, RotateCcw, Trophy } from 'lucide-react';
+import { Pencil, Plus, Trophy } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Badge } from '@/app/_components/ui/badge';
 import { Button } from '@/app/_components/ui/button';
@@ -278,7 +278,10 @@ export function Results() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <SaveScenario />
+          {/* Quietest first, the main action last. */}
+          <Button type="button" variant="ghost" size="sm" onClick={clear}>
+            <Plus /> New client
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -287,9 +290,7 @@ export function Results() {
           >
             <Pencil /> Edit details
           </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={clear}>
-            <RotateCcw /> Start over
-          </Button>
+          <SaveScenario />
         </div>
       </div>
 

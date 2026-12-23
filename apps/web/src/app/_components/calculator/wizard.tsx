@@ -13,6 +13,7 @@ import {
   Loader2,
   RotateCcw,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { MotionConfig, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
@@ -92,6 +93,9 @@ export function Wizard() {
   const setStep = useScenarioStore((state) => state.setStep);
   const showResult = useScenarioStore((state) => state.showResult);
   const scenario = useScenarioStore((state) => state.scenario);
+  // A result exists when the broker came here through "Edit details".
+  const hasResult = useScenarioStore((state) => state.result !== null);
+  const backToResults = useScenarioStore((state) => state.backToResults);
   const clear = useScenarioStore((state) => state.clear);
 
   // One form for all four steps; each step shows some of its fields.
@@ -223,22 +227,43 @@ export function Wizard() {
             </h1>
             <p className="text-muted-foreground text-sm">
               {scenario
-                ? 'Editing a saved scenario. Calculate, then save the changes.'
+                ? 'Editing a saved scenario. Calculate to see the new result.'
                 : "Enter the client's details once to see how much each lender will lend."}
             </p>
           </div>
           <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onFillExample}
-            >
-              <Sparkles /> Example client
-            </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={onReset}>
-              <RotateCcw /> Start over
-            </Button>
+            {hasResult ? (
+              // Editing after a calculation: the way out is back to it.
+              // No "Example client" here, which would replace a real
+              // client's answers in one click.
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={backToResults}
+              >
+                <X /> Cancel
+              </Button>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onFillExample}
+                >
+                  <Sparkles /> Example client
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={onReset}
+                >
+                  <RotateCcw /> Start over
+                </Button>
+              </>
+            )}
           </div>
         </div>
 
@@ -294,14 +319,18 @@ export function Wizard() {
             )}
 
             <div className="flex items-center justify-between gap-2 border-t pt-5">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => goTo(step - 1)}
-                disabled={step === 0}
-              >
-                <ArrowLeft /> Back
-              </Button>
+              {/* No Back on the first step; the empty span keeps Next on the right. */}
+              {step === 0 ? (
+                <span />
+              ) : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => goTo(step - 1)}
+                >
+                  <ArrowLeft /> Back
+                </Button>
+              )}
               <Button type="submit" disabled={calculation.isPending}>
                 {step < LAST_STEP && (
                   <>
