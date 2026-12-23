@@ -6,7 +6,7 @@ import {
   DEFAULT_LOAN_TERM_YEARS,
 } from '@credy/schemas';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, RotateCcw, Sparkles } from 'lucide-react';
 import { MotionConfig, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { type FieldErrors, useForm } from 'react-hook-form';
@@ -181,6 +181,30 @@ export function Wizard() {
     <Form {...form}>
       {/* reducedMotion="user": no sliding for people who turned motion off. */}
       <MotionConfig reducedMotion="user">
+        {/* Page heading, with the actions that affect the whole flow. */}
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+          <div className="space-y-1">
+            <h1 className="font-semibold text-2xl">Borrowing power</h1>
+            <p className="text-muted-foreground text-sm">
+              Enter the client's details once to see how much each lender will
+              lend.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onFillExample}
+            >
+              <Sparkles /> Example client
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={onReset}>
+              <RotateCcw /> Start over
+            </Button>
+          </div>
+        </div>
+
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_19rem]">
           <form
             onSubmit={onSubmit}
@@ -236,23 +260,6 @@ export function Wizard() {
                   'Calculate'
                 )}
               </Button>
-            </div>
-
-            <div className="flex justify-center gap-4 text-sm">
-              <button
-                type="button"
-                className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                onClick={onFillExample}
-              >
-                Fill example client
-              </button>
-              <button
-                type="button"
-                className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                onClick={onReset}
-              >
-                Start over
-              </button>
             </div>
           </form>
 

@@ -37,7 +37,7 @@ async function apiFetch(path: string, init?: RequestInit): Promise<unknown> {
   return res.json();
 }
 
-/** The lenders the calculator compares. */
+/** Every lender and its rules. */
 export async function fetchLenders(): Promise<Lender[]> {
   // Parsed, not cast: the page fails loudly if the API's shape ever changes.
   return lenderSchema.array().parse(await apiFetch('/lenders'));

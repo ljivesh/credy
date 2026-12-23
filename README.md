@@ -127,9 +127,9 @@ keeps each screen short without costing a broker ten clicks.
 - **State:** Zustand (`src/lib/store/scenario-store.ts`) holds the draft,
   the current step and the last submitted inputs, in memory only, so
   leaving the page and coming back resumes where you were.
-- **Server data:** TanStack Query loads the lender list from `GET /lenders`
-  (`src/hooks/use-lenders.ts`, fetch wrapper in `src/lib/api.ts`). The
-  browser calls the API at `NEXT_PUBLIC_API_URL`.
+- **API client:** `src/lib/api.ts` is the fetch wrapper for the NestJS API
+  (`NEXT_PUBLIC_API_URL`). The page does not call it yet: lenders are not
+  listed before calculating, they will appear with the results.
 - Code is in `apps/web/src/app/_components/calculator/`; the steps and
   their fields are listed in `steps.ts`.
 - Calculate only stores the inputs and shows a confirmation for now; there
