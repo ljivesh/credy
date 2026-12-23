@@ -1,0 +1,31 @@
+import { Module } from '@nestjs/common';
+// ConfigService must be a real import, not `import type`: it is an
+// injection token at runtime.
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '../config/env.js';
+import { ChatController } from './chat.controller.js';
+import { ChatService } from './chat.service.js';
+import { LLM, type Llm, OpenAiLlm } from './llm.js';
+
+@Module({
+  controllers: [ChatController],
+  providers: [
+    ChatService,
+    {
+      provide: LLM,
+      inject: [ConfigService],
+      // null when the key or model is missing; the endpoint then answers 503.
+      useFactory: (config: ConfigService<Env, true>): Llm | null => {
+        const apiKey = config.get('LLM_API_KEY', { infer: true });
+        const model = config.get('LLM_MODEL', { infer: true });
+        if (!apiKey || !model) return null;
+        return new OpenAiLlm({
+          apiKey,
+          model,
+          baseURL: config.get('LLM_BASE_URL', { infer: true }),
+        });
+      },
+    },
+  ],
+})
+export class ChatModule {}

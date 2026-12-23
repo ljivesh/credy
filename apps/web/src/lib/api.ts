@@ -1,13 +1,17 @@
 import {
   type BorrowingPower,
   borrowingPowerSchema,
+  type ChatMessage,
   type ClientInputs,
+  chatEventSchema,
   type Lender,
   lenderSchema,
   type SaveScenario,
   type Scenario,
   scenarioSchema,
 } from '@credy/schemas';
+
+import { splitSseEvents } from './sse';
 
 // Requests go to this app's own /api/backend path, which next.config.ts
 // forwards to the NestJS API. The session cookie travels with them.
@@ -120,4 +124,53 @@ export async function recalculateScenario(id: string): Promise<Scenario> {
 
 export async function deleteScenario(id: string): Promise<void> {
   await apiFetch(`/scenarios/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+/**
+ * Sends the conversation to the assistant and calls `onDelta` with each
+ * piece of the reply as it arrives. Resolves when the reply is complete;
+ * throws ApiError if it fails or is cut short. Abort `signal` to stop.
+ */
+export async function streamChat(
+  messages: ChatMessage[],
+  onDelta: (text: string) => void,
+  signal: AbortSignal
+): Promise<void> {
+  const res = await fetch(`${API_BASE}/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages }),
+    signal,
+  });
+  // Before the stream starts, problems arrive as ordinary JSON errors.
+  if (!res.ok || !res.body) {
+    const body = await res.json().catch(() => null);
+    const message =
+      typeof body?.message === 'string'
+        ? body.message
+        : `Request failed (${res.status}).`;
+    throw new ApiError(message, res.status);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    // stream: true keeps a character that was cut in half between chunks.
+    buffer += decoder.decode(value, { stream: true });
+    const { payloads, rest } = splitSseEvents(buffer);
+    buffer = rest;
+
+    for (const payload of payloads) {
+      const event = chatEventSchema.parse(JSON.parse(payload));
+      if (event.type === 'delta') onDelta(event.text);
+      if (event.type === 'error') throw new ApiError(event.message, 200);
+      if (event.type === 'done') return;
+    }
+  }
+  // The connection closed without a `done` event.
+  throw new ApiError('The reply was cut off.', 0);
 }

@@ -182,6 +182,30 @@ the time. `apps/api/src/scenarios/`, table `scenario`.
   way out. A separate column per input would only pay off if scenarios
   were searched by those values, which they are not.
 
+### Assistant (chat)
+
+`POST /chat` answers a conversation with a language model.
+`apps/api/src/chat/`.
+
+- **Model:** called through the OpenAI chat completions API with the
+  `openai` SDK, so any compatible provider works. It is set with
+  `LLM_API_KEY`, `LLM_BASE_URL` and `LLM_MODEL` (developed against
+  MiniMax). Without them the API still runs and `/chat` answers 503.
+- **One seam:** `llm.ts` defines a small `Llm` interface (stream a reply
+  for a system prompt and messages). `OpenAiLlm` implements it; tests
+  inject a fake, so they need no key or network.
+- **Request:** `{ messages: [{ role, content }] }`, the whole conversation,
+  ending with the user's message. Only `user` and `assistant` roles are
+  accepted; the system prompt lives in the API (`chat.service.ts`) and
+  cannot be sent by the browser. The API stores no chat history.
+- **Response:** server-sent events. `{"type":"delta","text":"..."}` as the
+  model writes, then one `{"type":"done"}` or
+  `{"type":"error","message":"..."}`. Provider errors are logged, never
+  sent to the browser. If the browser disconnects, the model request is
+  cancelled.
+- **Not yet:** the assistant has no tools, so the system prompt forbids it
+  from giving borrowing figures. The calculator tool is the next step.
+
 ## Calculator page
 
 `/calculator` collects the client details (section 1 of the brief) as a
@@ -228,6 +252,22 @@ keeps each screen short without costing a broker ten clicks.
   was saved, a notice offers "Recalculate".
 - Code is in `apps/web/src/app/_components/calculator/`; the steps and
   their fields are listed in `steps.ts`.
+
+## Assistant page
+
+`/assistant` is a chat with the model behind `POST /chat`.
+
+- **Components:** `src/app/_components/prompt-kit/` holds the chat
+  building blocks (scrolling container, message, prompt box, markdown)
+  taken from [prompt-kit](https://www.prompt-kit.com) and trimmed: no code
+  highlighting, no avatars, Tailwind 3 classes. Each file says what changed.
+- **Streaming:** `streamChat` in `src/lib/api.ts` reads the response body
+  as it arrives; `src/lib/sse.ts` splits it into events (unit tested,
+  including events cut across network chunks).
+- **State:** `src/lib/store/chat-store.ts` (Zustand) holds the messages
+  and whether a reply is pending or streaming, in memory only. It has
+  send, stop, retry and new chat.
+- Enter sends, Shift+Enter makes a new line. Replies render as markdown.
 
 ## Auth
 

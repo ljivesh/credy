@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module.js';
 import { CalculatorModule } from './calculator/calculator.module.js';
+import { ChatModule } from './chat/chat.module.js';
 import { validateEnv } from './config/env.js';
 import { HealthModule } from './health/health.module.js';
 import { LendersModule } from './lenders/lenders.module.js';
@@ -19,6 +20,7 @@ import { ScenariosModule } from './scenarios/scenarios.module.js';
     PrismaModule,
     AuthModule,
     CalculatorModule,
+    ChatModule,
     HealthModule,
     LendersModule,
     ScenariosModule,

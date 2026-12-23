@@ -14,6 +14,12 @@ const envSchema = z.object({
   // cookie the web app sets.
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.url(),
+  // The AI assistant's model: any service that speaks the OpenAI chat
+  // completions API. Optional, so the API (and CI) runs without a key; the
+  // chat endpoint then answers 503.
+  LLM_API_KEY: z.string().min(1).optional(),
+  LLM_BASE_URL: z.url().optional(),
+  LLM_MODEL: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
