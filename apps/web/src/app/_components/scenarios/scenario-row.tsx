@@ -66,7 +66,9 @@ export function ScenarioRow({
         </p>
       </div>
 
-      <div className="shrink-0 space-y-0.5 text-right">
+      {/* Fixed widths on this column and the next, so the amounts and
+          dates line up down the list whatever each row says. */}
+      <div className="w-36 shrink-0 space-y-0.5 text-right">
         <p className="font-semibold tabular-nums">
           {formatAud(top?.maxBorrowing ?? 0)}
         </p>
@@ -77,7 +79,7 @@ export function ScenarioRow({
         </p>
       </div>
 
-      <p className="hidden shrink-0 whitespace-nowrap text-right text-muted-foreground text-sm md:block">
+      <p className="hidden w-40 shrink-0 whitespace-nowrap text-right text-muted-foreground text-sm md:block">
         {when}
       </p>
 
