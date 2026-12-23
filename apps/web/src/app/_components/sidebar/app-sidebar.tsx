@@ -1,9 +1,17 @@
 'use client';
 
+import {
+  BrushIcon,
+  Home02Icon,
+  type HugeiconsIcon,
+  Settings02Icon,
+  TestTube01Icon,
+} from 'hugeicons-react';
+import type React from 'react';
+import { useEffect, useState } from 'react';
 import { NavMain } from '@/app/_components/sidebar/nav-main';
 import { NavUser } from '@/app/_components/sidebar/nav-user';
 import { UtilityBtns } from '@/app/_components/sidebar/utility-btns';
-import ThemedImage from '@/app/_components/ui/ThemedImage';
 import BlurFade from '@/app/_components/ui/blur-fade';
 import { Separator } from '@/app/_components/ui/separator';
 import {
@@ -14,6 +22,7 @@ import {
   SidebarRail,
   useSidebar,
 } from '@/app/_components/ui/sidebar';
+import ThemedImage from '@/app/_components/ui/ThemedImage';
 import {
   LOGO_DARK,
   LOGO_DARK_SQUARE,
@@ -22,15 +31,6 @@ import {
 } from '@/config/constants';
 import { useClientSession } from '@/hooks/use-auth-session';
 import { isValidUrl, titleCase } from '@/lib/utils';
-import {
-  BrushIcon,
-  Home02Icon,
-  type HugeiconsIcon,
-  Settings02Icon,
-  TestTube01Icon,
-} from 'hugeicons-react';
-import type React from 'react';
-import { useEffect, useState } from 'react';
 
 // Navigation data
 const navGroup2 = [

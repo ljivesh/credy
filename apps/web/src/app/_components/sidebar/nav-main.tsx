@@ -1,5 +1,9 @@
 'use client';
 
+import { ArrowRight01Icon, type HugeiconsIcon } from 'hugeicons-react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import {
   Collapsible,
   CollapsibleContent,
@@ -14,10 +18,6 @@ import {
   SidebarMenuSub,
   SidebarMenuSubItem,
 } from '@/app/_components/ui/sidebar';
-import { ArrowRight01Icon, type HugeiconsIcon } from 'hugeicons-react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
 
 export function NavMain({
   items,

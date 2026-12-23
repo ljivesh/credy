@@ -1,8 +1,8 @@
 'use client';
+import { ArrowLeft02Icon } from 'hugeicons-react';
 import { PRIVACY_POLICY_LINK, TERMS_OF_SERVICE_LINK } from '@/config/constants';
 import { useAuthStore } from '@/lib/store/auth-store';
 import { absoluteUrl } from '@/lib/utils';
-import { ArrowLeft02Icon } from 'hugeicons-react';
 import { Button } from '../ui/button';
 import { Separator } from '../ui/separator';
 import LoginForm from './login';

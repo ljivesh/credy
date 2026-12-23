@@ -1,13 +1,13 @@
 'use client';
 
+import { Moon02Icon, Sun01Icon } from 'hugeicons-react';
+import { useTheme } from 'next-themes';
+import { useEffect, useState } from 'react';
 import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/app/_components/ui/sidebar';
-import { Moon02Icon, Sun01Icon } from 'hugeicons-react';
-import { useTheme } from 'next-themes';
-import { useEffect, useState } from 'react';
 
 export function ThemeToggleTxt() {
   const { theme, setTheme } = useTheme();

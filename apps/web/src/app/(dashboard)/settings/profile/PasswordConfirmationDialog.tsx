@@ -1,5 +1,9 @@
 'use client';
 
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import * as z from 'zod';
 import { Button } from '@/app/_components/ui/button';
 import { Checkbox } from '@/app/_components/ui/checkbox';
 import {
@@ -12,10 +16,6 @@ import {
 import { Input } from '@/app/_components/ui/input';
 import { Label } from '@/app/_components/ui/label';
 import { passwordSchema } from '@/lib/validators/auth';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
-import * as z from 'zod';
 
 interface PasswordConfirmationDialogProps {
   open: boolean;
@@ -39,7 +39,6 @@ export default function PasswordConfirmationDialog({
   onConfirm,
   userLoginMethod,
 }: PasswordConfirmationDialogProps) {
-
   const [isLoading, setIsLoading] = useState(false);
   const [revokeOtherSessions, setRevokeOtherSessions] = useState(true);
 

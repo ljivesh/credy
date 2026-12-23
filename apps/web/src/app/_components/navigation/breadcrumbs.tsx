@@ -1,5 +1,7 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
+import { Fragment } from 'react';
 import {
   Breadcrumb,
   BreadcrumbLink,
@@ -8,8 +10,6 @@ import {
   BreadcrumbSeparator,
 } from '@/app/_components/ui/breadcrumb';
 import { generateBreadcrumbs } from '@/lib/utils';
-import { usePathname } from 'next/navigation';
-import { Fragment } from 'react';
 
 export function AppBreadcrumbs() {
   const pathname = usePathname();

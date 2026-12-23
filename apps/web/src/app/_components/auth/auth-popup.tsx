@@ -1,4 +1,5 @@
 'use client';
+import { useEffect, useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -8,7 +9,6 @@ import {
 } from '@/app/_components/ui/dialog-modified';
 import { useAuthStore } from '@/lib/store/auth-store';
 import { cn } from '@/lib/utils';
-import { useEffect, useState } from 'react';
 import DotPattern from '../ui/dot-pattern';
 import AuthWrapper from './auth-wrapper';
 

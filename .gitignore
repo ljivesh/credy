@@ -49,3 +49,6 @@ certificates
 
 # prisma generated client
 packages/db/src/generated
+
+# written by `next dev` on every start
+apps/web/AGENTS.md

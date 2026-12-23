@@ -1,10 +1,10 @@
 'use client';
 
-import { useClientSession } from '@/hooks/use-auth-session';
-import { absoluteUrl } from '@/lib/utils';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
+import { useClientSession } from '@/hooks/use-auth-session';
+import { absoluteUrl } from '@/lib/utils';
 
 export default function Dashboard() {
   const searchParams = useSearchParams();
@@ -43,9 +43,8 @@ export default function Dashboard() {
         This is the page where you will integrate your app.
       </p>
       <p className="mt-4 text-muted-foreground leading-relaxed">
-        We've already set everything up with a professional sidebar,
-        authentication options, and payment integration to make your app
-        monetization-ready from day one.
+        The sidebar, email and password authentication, and a PostgreSQL
+        database with Prisma are already set up.
       </p>
     </div>
   );

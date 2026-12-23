@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { db } from '@/server/db';
 import { afterAll, describe, expect, it } from 'vitest';
+import { db } from '@/server/db';
 import { auth } from './auth';
 
 // Integration tests: they drive better-auth's HTTP handler against the real

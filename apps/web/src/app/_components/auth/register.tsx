@@ -1,4 +1,9 @@
 'use client';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation } from '@tanstack/react-query';
+import { Loading03Icon } from 'hugeicons-react';
+import { useRouter } from 'next/navigation';
+import { useForm } from 'react-hook-form';
 import { Button } from '@/app/_components/ui/button';
 import { CardContent, CardHeader, CardTitle } from '@/app/_components/ui/card';
 import {
@@ -12,13 +17,7 @@ import {
 import { Input } from '@/app/_components/ui/input';
 import { PasswordInput } from '@/app/_components/ui/password-input';
 import { useAuthStore } from '@/lib/store/auth-store';
-
 import { type RegisterSchema, registerSchema } from '@/lib/validators/auth';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation } from '@tanstack/react-query';
-import { Loading03Icon } from 'hugeicons-react';
-import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
 import { register } from './auth-mutations';
 
 export default function RegisterForm() {
@@ -31,7 +30,6 @@ export default function RegisterForm() {
     lastName,
     setLastName,
   } = useAuthStore();
-
 
   const router = useRouter();
 

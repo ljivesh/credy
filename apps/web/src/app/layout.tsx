@@ -1,12 +1,12 @@
 import '@/styles/globals.css';
 
+import type { Metadata } from 'next';
+import localFont from 'next/font/local';
+import NextTopLoader from 'nextjs-toploader';
 import { APP_DESCRIPTION, APP_NAME, APP_TITLE } from '@/config/constants';
 import { env } from '@/env';
 import ReactQueryProvider from '@/lib/providers/react-query';
 import { ThemeProvider } from '@/lib/providers/theme-provider';
-import type { Metadata } from 'next';
-import localFont from 'next/font/local';
-import NextTopLoader from 'nextjs-toploader';
 import { Toaster } from './_components/ui/sonner';
 
 // (Commented-out block removed for clarity and maintainability)
@@ -38,18 +38,6 @@ export const metadata: Metadata = {
     template: `%s | ${APP_NAME}`,
   },
   description: APP_DESCRIPTION,
-  keywords: [
-    'nextjs starter kit',
-    'nextjs boilerplate',
-    'nextjs starter template',
-    'nextjs starter kit template',
-    'vibe coding platform',
-    'vibe code boilerplate',
-    'next.js boilerplate template',
-  ],
-  authors: [{ name: 'Credy' }],
-  creator: 'Credy',
-  publisher: 'Credy',
   robots: {
     index: true,
     follow: true,
@@ -69,8 +57,8 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: 'http://localhost:3000',
-    siteName: 'Credy',
+    url: env.NEXT_PUBLIC_APP_URL,
+    siteName: APP_NAME,
     title: APP_TITLE,
     description: APP_DESCRIPTION,
     images: [
@@ -78,15 +66,13 @@ export const metadata: Metadata = {
         url: '/images/og-image.webp',
         width: 1200,
         height: 630,
-        alt: 'APP_TITLE',
+        alt: APP_TITLE,
         type: 'image/webp',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    site: '',
-    creator: '',
     title: APP_TITLE,
     description: APP_DESCRIPTION,
     images: ['/images/og-image.webp'],

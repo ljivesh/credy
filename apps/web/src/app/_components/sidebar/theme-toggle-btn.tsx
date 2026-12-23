@@ -1,8 +1,8 @@
 'use client';
-import { Button } from '@/app/_components/ui/button';
 import { Moon02Icon, Sun01Icon } from 'hugeicons-react';
 import { useTheme } from 'next-themes';
 import { useEffect, useState } from 'react';
+import { Button } from '@/app/_components/ui/button';
 
 //this is hidden on collapsed sidebar
 export function ModeToggle() {

@@ -1,16 +1,15 @@
 'use client';
 
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Loading03Icon } from 'hugeicons-react';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { Button } from '@/app/_components/ui/button';
 import { Form } from '@/app/_components/ui/form';
 import {
   type GeneralSettingsSchema,
   generalSettingsSchema,
 } from '@/lib/validators/settings';
-
-import { zodResolver } from '@hookform/resolvers/zod';
-import { Loading03Icon } from 'hugeicons-react';
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
 
 function GeneralSettings() {
   const [isSubmitting, setIsSubmitting] = useState(false);

@@ -1,3 +1,4 @@
+import { headers } from 'next/headers';
 import { SidebarWrapper } from '@/app/_components/sidebar/sidebar-wrapper';
 import { Separator } from '@/app/_components/ui/separator';
 import {
@@ -6,7 +7,6 @@ import {
   SidebarTrigger,
 } from '@/app/_components/ui/sidebar';
 import { auth } from '@/lib/auth';
-import { headers } from 'next/headers';
 import AuthPopup from '../_components/auth/auth-popup';
 import { AppBreadcrumbs } from '../_components/navigation/breadcrumbs';
 

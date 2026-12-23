@@ -1,8 +1,8 @@
 'use client';
 
-import { Logout01Icon } from 'hugeicons-react';
+import { Logout01Icon, Settings01Icon, UnfoldMoreIcon } from 'hugeicons-react';
+import Link from 'next/link';
 import { memo } from 'react';
-
 import {
   Avatar,
   AvatarFallback,
@@ -25,9 +25,6 @@ import {
 } from '@/app/_components/ui/sidebar';
 import { authClient } from '@/lib/auth-client';
 import { cn } from '@/lib/utils';
-import { Settings01Icon, UnfoldMoreIcon } from 'hugeicons-react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 
 const NavUser = memo(function NavUser({
   user,
@@ -39,7 +36,6 @@ const NavUser = memo(function NavUser({
   };
 }) {
   const { isMobile } = useSidebar();
-  const router = useRouter();
 
   const handleSignOut = async () => {
     try {
@@ -52,7 +48,7 @@ const NavUser = memo(function NavUser({
 
       // Sign out from auth
       await authClient.signOut();
-      
+
       // Force redirect to home page after successful signout
       window.location.href = '/';
     } catch (error) {

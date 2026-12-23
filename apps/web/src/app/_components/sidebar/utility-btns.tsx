@@ -1,11 +1,4 @@
 import {
-  APP_NAME,
-  EMAIL_REPLY_TO,
-  FEEDBACK_PAGE_LINK,
-  ROADMAP_PAGE_LINK,
-} from '@/config/constants';
-import { cn } from '@/lib/utils';
-import {
   Comment01Icon,
   CustomerSupportIcon,
   Moon02Icon,
@@ -13,6 +6,13 @@ import {
   Sun03Icon,
 } from 'hugeicons-react';
 import { useTheme } from 'next-themes';
+import {
+  APP_NAME,
+  EMAIL_REPLY_TO,
+  FEEDBACK_PAGE_LINK,
+  ROADMAP_PAGE_LINK,
+} from '@/config/constants';
+import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
 import { useSidebar } from '../ui/sidebar';
 import {

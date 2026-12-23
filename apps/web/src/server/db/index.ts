@@ -1,5 +1,5 @@
+import { createPrismaClient, type PrismaClient } from '@credy/db';
 import { env } from '@/env';
-import { type PrismaClient, createPrismaClient } from '@credy/db';
 
 /**
  * Reuse one Prisma client across HMR reloads in development, so each code

@@ -1,4 +1,4 @@
-import { Skeleton } from "@/app/_components/ui/skeleton";
+import { Skeleton } from '@/app/_components/ui/skeleton';
 
 export function GeneralSettingsFormSkeleton() {
   return (

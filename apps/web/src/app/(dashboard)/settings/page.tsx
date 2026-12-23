@@ -1,18 +1,18 @@
 'use client';
+import { DashboardSquareSettingIcon, UserAccountIcon } from 'hugeicons-react';
+import { Suspense } from 'react';
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
 } from '@/app/_components/ui/tabs-modified';
-import { DashboardSquareSettingIcon, UserAccountIcon } from 'hugeicons-react';
-import { Suspense } from 'react';
 import { ExternalLinks } from './ExternalLinks';
-import { GeneralSettingsFormSkeleton } from './general/Skeleton';
 import GeneralSettings from './general/page';
+import { GeneralSettingsFormSkeleton } from './general/Skeleton';
 import DeleteAccount from './profile/DeleteAccount';
-import ProfileSettingsSkeleton from './profile/Skeleton';
 import ProfileSettings from './profile/page';
+import ProfileSettingsSkeleton from './profile/Skeleton';
 
 export default function Settings() {
   return (

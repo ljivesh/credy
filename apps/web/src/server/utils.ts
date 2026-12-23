@@ -1,7 +1,7 @@
 'use server';
+import { headers } from 'next/headers';
 import { auth } from '@/lib/auth';
 import { db } from '@/server/db';
-import { headers } from 'next/headers';
 
 export async function emailExists(email: string) {
   const currentUser = await db.user.findUnique({

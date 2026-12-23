@@ -1,8 +1,8 @@
 'use client';
 
+import { Comment01Icon, Route02Icon } from 'hugeicons-react';
 import { Button } from '@/app/_components/ui/button';
 import { FEEDBACK_PAGE_LINK, ROADMAP_PAGE_LINK } from '@/config/constants';
-import { Comment01Icon, Route02Icon } from 'hugeicons-react';
 
 export function ExternalLinks() {
   return (

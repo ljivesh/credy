@@ -1,13 +1,13 @@
 'use client';
 
+import { HelpCircle } from 'lucide-react';
+import type { ReactNode } from 'react';
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from '@/app/_components/ui/tooltip';
-import { HelpCircle } from 'lucide-react';
-import type { ReactNode } from 'react';
 
 interface HelpTooltipProps {
   content: ReactNode;

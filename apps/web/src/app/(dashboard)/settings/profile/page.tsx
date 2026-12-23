@@ -1,5 +1,15 @@
 'use client';
-import PasswordConfirmationDialog from '@/app/(dashboard)/settings/profile/PasswordConfirmationDialog';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Loading03Icon } from 'hugeicons-react';
+import { redirect } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from '@/app/_components/ui/avatar';
 import { Button } from '@/app/_components/ui/button';
 import {
   Form,
@@ -10,11 +20,7 @@ import {
   FormMessage,
 } from '@/app/_components/ui/form';
 import { Input } from '@/app/_components/ui/input';
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from '@/app/_components/ui/avatar';
+import PasswordConfirmationDialog from '@/app/(dashboard)/settings/profile/PasswordConfirmationDialog';
 import { useClientSession } from '@/hooks/use-auth-session';
 import { authClient } from '@/lib/auth-client';
 import { useAuthStore } from '@/lib/store/auth-store';
@@ -24,12 +30,6 @@ import {
   accountUpdateSchema,
 } from '@/lib/validators/auth';
 import { getLoginMethod } from '@/server/utils';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { Loading03Icon } from 'hugeicons-react';
-import { redirect } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { toast } from 'sonner';
 
 export default function ProfileSettings() {
   const [isSubmitting, setIsSubmitting] = useState(false);

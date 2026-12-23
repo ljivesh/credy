@@ -1,9 +1,13 @@
 'use client';
 
-import { Button } from '@/app/_components/ui/button';
-import { Loading03Icon } from 'hugeicons-react';
-import { ComputerIcon, SmartPhone01Icon, Tablet01Icon } from 'hugeicons-react';
+import {
+  ComputerIcon,
+  Loading03Icon,
+  SmartPhone01Icon,
+  Tablet01Icon,
+} from 'hugeicons-react';
 import { useState } from 'react';
+import { Button } from '@/app/_components/ui/button';
 
 type Session = {
   id: string;
