@@ -1,17 +1,36 @@
 # Credy
 
-Starter for the Credy project: a Next.js app with email + password auth, a
-dashboard shell, and PostgreSQL through Prisma, laid out as a pnpm monorepo so
-a NestJS API can be added next to it.
+A borrowing power calculator for mortgage brokers. Enter a client's details
+once and see how much each of three lenders would lend, why the figures
+differ, and ask an AI assistant to explain a result or run a what-if. Built
+for the Full-Stack AI Engineer take-home assignment.
+
+**Live:** https://credy.menma.me (sign up with any email and password)
+
+## What is built
+
+| Brief | Status |
+| --- | --- |
+| Client details form | Done. Four short steps, validated in the browser and again in the API |
+| Lender rules in the database | Done. Three lenders seeded; a lender is one row, no code change |
+| Calculation in the back end | Done. Pure functions in the NestJS API; the web app does no maths |
+| Reference test cases | Done. All nine rows as unit tests, plus edge cases |
+| Results screen | Done. Side by side, best lender highlighted, breakdown table, works on a phone |
+| Saved scenarios | Done. Save, list, reopen, edit, rename, recalculate, delete |
+| AI assistant with tool calling | Done. Figures only come from the calculator tool |
+| Docker, CI, live URL | Done. See below |
+| Stretch: log every AI call | Partly. Each tool call's arguments, result and duration are stored; no screen, no token cost |
+| Stretch: admin screen to edit lenders | Not done. Admins get a read-only lender list |
+| Stretch: evaluation set, PDF export | Not done |
 
 ## Layout
 
 ```
-apps/web        Next.js 16 app (React 19, Tailwind 3, shadcn/ui, better-auth)
-packages/db     Prisma schema, migrations, seed and client, imported as @credy/db
+apps/web          Next.js 16 app (React 19, Tailwind 3, shadcn/ui)
+apps/api          NestJS 12 REST API: calculator, scenarios, assistant
+packages/db       Prisma schema, migrations, seed and client (@credy/db)
 packages/schemas  Zod schemas shared by the web app and the API (@credy/schemas)
-packages/auth   better-auth settings shared by the web app and the API (@credy/auth)
-apps/api        NestJS 12 REST API (ESM), imports @credy/db
+packages/auth     better-auth settings shared by both (@credy/auth)
 ```
 
 One `.env` at the repo root is read by `apps/web`, `apps/api` and `packages/db`.
@@ -82,6 +101,120 @@ pnpm db:deploy            # apply migrations
 pnpm db:seed              # add the three lenders
 pnpm dev                  # web on http://localhost:3000, API on http://localhost:4000
 ```
+
+## Design decisions and trade-offs
+
+- **All maths lives in the API, in pure functions.**
+  `apps/api/src/calculator/calculator.ts` has no database or framework in
+  it, so the nine reference rows are plain unit tests. The REST endpoint
+  and the assistant's tool call the same service, so they cannot disagree.
+- **A lender is data, not code.** Rules are one row per lender. Adding a
+  fourth lender needs no deploy. The cost is that a rule the table has no
+  column for (say, a different rental share by property type) needs a
+  migration.
+- **One set of validation rules.** `packages/schemas` is used by the form,
+  the API and the assistant's tool, whose parameters are generated from the
+  same schema. The cost is a build step for the shared package.
+- **The browser never talks to the API directly.** It calls
+  `/api/backend/*` on the web app, which forwards to the API. Same origin,
+  so the session cookie just works and there is no CORS setup. The cost is
+  one extra hop per request.
+- **Both servers read the same session.** The API validates the cookie the
+  web app sets, with shared better-auth settings. Sessions are cached in
+  the cookie for 5 minutes, so a sign-out or role change can take that
+  long to reach the API.
+- **A saved scenario keeps its result.** Reopening shows the figures the
+  broker saw, with the date. If any lender's rules changed since, it says
+  so and offers to recalculate, instead of silently showing new numbers.
+- **The model never does arithmetic.** The system prompt forbids it and the
+  only source of figures is the calculator tool. A what-if is the tool run
+  again with changed details. This is an instruction plus a design, not a
+  hard guarantee: nothing checks the reply's numbers against the tool
+  results (see known gaps).
+- **The model is behind a small interface** (`Llm`, one turn in, text and
+  tool calls out). Any OpenAI-compatible provider works; the tests use a
+  fake, so CI needs no key and the agent loop is tested deterministically.
+- **Conversations are stored on the server and the browser sends only the
+  new message**, so it cannot rewrite history or inject a fake tool result.
+  The client on screen is sent as validated numbers, never free text.
+- **Follow-ups get the last two tool results back**, so the model explains
+  from real figures. Older ones are dropped to keep the context small.
+- **Tests run against a real PostgreSQL**, not mocks, so migrations and
+  queries are covered. The cost is that the tests need the database up.
+- **Small images by tracing.** The API image holds only the files it
+  loads (190 MB instead of 1.5 GB). The cost is one more build script.
+
+## Assumptions where the brief was unclear
+
+- **Ties for "the lender that offers the most".** Case 2 gives A and C the
+  same $935,000. I break the tie by the lower interest rate, and mark the
+  runner-up "2nd best".
+- **Equal limits.** When the servicing and DTI limits are equal, servicing
+  is named as the limit applied, matching the brief's $0 cases.
+- **Debts already over the DTI cap.** The DTI limit is reported as $0, not
+  a negative number, and DTI is named as the limit applied.
+- **Rounding.** Amounts are rounded to the cent only in the output, never
+  between steps. Maximum borrowing is rounded down to $1,000 as the brief
+  says.
+- **Loan term.** 1 to 40 whole years, default 30.
+- **Who can see what.** Scenarios and conversations are private to the
+  user who made them. Lender rules are visible to every signed-in user.
+- **"Edit" a scenario** means changing the client's details and saving,
+  which recalculates. Renaming alone does not recalculate.
+- **Scope of the assistant.** It may state which lender lends the most or
+  has the lowest rate, because that is a fact from the calculator. It
+  declines "should my client..." questions and anything unrelated.
+- **The assistant is on every page**, as a bar at the bottom that opens a
+  side panel, not only beside the results. On the results screen it knows
+  the client on screen.
+
+## Known gaps and what I would do next
+
+- **No limit on assistant use.** Sign-up is open and every user can call
+  the model on my key. Next: a per-user daily limit.
+- **Replies are not checked against tool results.** A model could still
+  misquote a figure. Next: the evaluation set from the stretch goals, and
+  a check that every dollar amount in a reply appears in a tool result.
+- **AI logging is partial.** Tool calls are stored with arguments, result
+  and duration. Prompt version, token counts and cost are not, and there
+  is no screen for it.
+- **No admin editing of lenders.** The "rules changed, recalculate" notice
+  works (covered by tests) but can only be triggered by changing the
+  database by hand.
+- **No browser tests.** The API has unit and end-to-end tests (129) and
+  the web app has unit tests for its helpers (53), but nothing drives the
+  screens. The assistant's Stop button is untested.
+- **On a phone the breakdown table scrolls sideways** to show the second
+  and third lender; the step names stay pinned.
+- **No email verification or password reset.**
+- **Web auth tests share a rate limit.** Running the suite several times
+  within a minute fails with 429.
+- **The model's context is the latest 40 messages**; long conversations
+  lose their start.
+
+## How I used AI tools
+
+I built this with Claude Code, starting from my own Next.js starter.
+
+- **What it wrote:** most of the code, tests and this README's reference
+  sections, one feature at a time, each as its own commit.
+- **What I decided and changed:** the step-by-step form in place of one
+  long form; breaking ties by interest rate and marking a second best;
+  keeping a scenario's saved result and offering to recalculate when
+  lender rules change; using MiniMax through the OpenAI API; the floating
+  assistant bar that opens a side panel; storing every tool call for a
+  future log screen and passing the last two back to the model.
+- **What I threw away:** the saved scenarios as a table, then as cards
+  (now a row list); a date column and an arrow on those rows; lender
+  badges on the form; a separate assistant page; an API-key plugin for
+  test auth, which was more machinery than signing a test user up.
+- **Where it was wrong and I caught it:** two lenders were both marked
+  "best" on a tie; two UI attempts that I rejected on sight; a first
+  Docker image of 1.5 GB.
+
+# Reference
+
+The rest of this file documents each part in detail.
 
 ## Scripts
 
@@ -274,9 +407,18 @@ the calculator. `apps/api/src/chat/`.
   text), and is added to the system prompt.
 - **Response:** server-sent events: `conversation` (its id and title,
   always first), `delta` (text), `tool` (a tool started, finished or
-  failed), then one `done` or `error`. Provider errors are logged, never
-  sent to the browser. If the browser disconnects, the model request is
-  cancelled.
+  failed), then one `done` or `error`. If the browser disconnects, the
+  model request is cancelled.
+- **Scope:** the system prompt tells the model to decline personal
+  financial advice ("should my client buy this property?") and anything
+  unrelated, and to say what it can do instead.
+- **When the model is slow or down:** a request is given up after 60
+  seconds, with one retry on a dropped connection. The browser gets a
+  plain "could not answer, try again" message with a retry button; the
+  calculator and scenarios do not depend on the model at all.
+- **Keys:** the key is read only by the API and never sent to the
+  browser. A provider error is logged as its status and message only,
+  with the key removed if the provider echoes it (`safeLlmError`).
 
 #### Chat history
 
