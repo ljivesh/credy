@@ -1,0 +1,86 @@
+# For a server with a reverse proxy in front (deployed with Dokploy, whose
+# Traefik routes the public address to `web` and handles HTTPS).
+#
+# The same four services as docker-compose.yml, with two differences:
+# no ports are published on the host, and nothing has a default password.
+#
+# Needs these variables (set in the host's environment or deploy tool):
+#   NEXT_PUBLIC_APP_URL   the public address, e.g. https://credy.example.com
+#   BETTER_AUTH_SECRET    openssl rand -base64 32
+#   POSTGRES_PASSWORD     letters and digits only (it goes into a URL)
+#   LLM_API_KEY, LLM_BASE_URL, LLM_MODEL   optional, for the assistant
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: credy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: credy
+    volumes:
+      - credy-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U credy -d credy']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Runs on every deploy and exits: applies new migrations, and adds the
+  # three lenders if they are missing.
+  migrate:
+    build:
+      context: .
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql://credy:${POSTGRES_PASSWORD}@db:5432/credy
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      target: api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_PORT: 4000
+      DATABASE_URL: postgresql://credy:${POSTGRES_PASSWORD}@db:5432/credy
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET}
+      BETTER_AUTH_URL: ${NEXT_PUBLIC_APP_URL:?Set NEXT_PUBLIC_APP_URL}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:4000/health']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      target: web
+      args:
+        # Compiled into the web app, so changing them needs a rebuild.
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
+        API_URL: http://api:4000
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://credy:${POSTGRES_PASSWORD}@db:5432/credy
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      BETTER_AUTH_URL: ${NEXT_PUBLIC_APP_URL}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
+    # The reverse proxy reaches this port over the Docker network.
+    expose:
+      - '3000'
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  credy-db-data:

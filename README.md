@@ -51,6 +51,13 @@ Open http://localhost:3000 and sign up. The assistant needs `LLM_API_KEY`,
 - **Make yourself admin:**
   `docker compose run --rm migrate pnpm db:make-admin you@example.com`
 
+## Deployment
+
+`docker-compose.deploy.yml` is the same stack for a server with a reverse
+proxy in front. It publishes no ports and has no default passwords; the
+variables it needs are listed at the top of the file. The live copy runs
+on a Dokploy server, which builds from this repo and routes HTTPS to `web`.
+
 ## CI
 
 `.github/workflows/ci.yml` runs on every push to `main` and on pull

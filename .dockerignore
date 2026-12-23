@@ -11,5 +11,5 @@ packages/db/src/generated
 .env.*
 !.env.example
 Dockerfile
-docker-compose.yml
+docker-compose*.yml
 README.md
