@@ -66,12 +66,13 @@ export function ScenarioRow({
         </p>
       </div>
 
-      {/* A fixed width, so the amounts line up down the list. */}
-      <div className="w-36 shrink-0 space-y-0.5 text-right">
+      {/* A fixed width, so the amounts line up down the list. Narrower on
+          phones, to leave room for the name. */}
+      <div className="w-28 shrink-0 space-y-0.5 text-right sm:w-36">
         <p className="font-semibold tabular-nums">
           {formatAud(top?.maxBorrowing ?? 0)}
         </p>
-        <p className="text-muted-foreground text-sm">
+        <p className="truncate text-muted-foreground text-sm">
           {canBorrow
             ? `${top.lenderName} · ${top.interestRatePct}%`
             : 'No lender will lend'}

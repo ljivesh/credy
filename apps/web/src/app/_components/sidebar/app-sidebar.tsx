@@ -3,13 +3,11 @@
 import { isAdmin } from '@credy/schemas';
 import {
   BankIcon,
-  BrushIcon,
   Calculator01Icon,
   FolderLibraryIcon,
   Home02Icon,
   type HugeiconsIcon,
   Settings02Icon,
-  TestTube01Icon,
 } from 'hugeicons-react';
 import type React from 'react';
 import { useEffect, useState } from 'react';
@@ -49,28 +47,6 @@ const navGroup2 = [
     title: 'Scenarios',
     url: '/scenarios',
     icon: FolderLibraryIcon as HugeiconsIcon,
-    items: [],
-  },
-  {
-    title: 'Research',
-    url: '/research',
-    icon: TestTube01Icon as HugeiconsIcon,
-    items: [
-      {
-        title: 'Find Story',
-        url: '/research/story',
-      },
-      {
-        title: 'Moodboard',
-        url: '/research/moodboard',
-        count: 3,
-      },
-    ],
-  },
-  {
-    title: 'Customers',
-    url: '/write',
-    icon: BrushIcon as HugeiconsIcon,
     items: [],
   },
 ];

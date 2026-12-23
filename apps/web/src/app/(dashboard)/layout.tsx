@@ -29,7 +29,9 @@ export default async function DashboardLayout({
 
       <SidebarProvider>
         <SidebarWrapper />
-        <SidebarInset>
+        {/* min-w-0: without it a long line of text (a scenario name, a
+            table) makes the page wider than a phone screen. */}
+        <SidebarInset className="min-w-0">
           {/* The page on the left; the assistant's panel docks on the right. */}
           <div className="flex min-h-svh">
             <div className="flex min-w-0 flex-1 flex-col">

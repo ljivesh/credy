@@ -143,9 +143,13 @@ function BreakdownRow({
 }) {
   return (
     <TableRow>
-      <TableHead scope="row" className="h-auto py-3 font-normal">
+      {/* On a phone the table scrolls sideways; the step name stays put. */}
+      <TableHead
+        scope="row"
+        className="sticky left-0 h-auto max-w-32 whitespace-normal bg-card py-3 font-normal sm:max-w-none sm:whitespace-nowrap"
+      >
         <span className="text-foreground">{label}</span>
-        {hint && <span className="block text-xs">{hint}</span>}
+        {hint && <span className="hidden text-xs sm:block">{hint}</span>}
       </TableHead>
       {results.map((result) => (
         <TableCell
@@ -177,7 +181,9 @@ function Breakdown({ results }: { results: LenderResult[] }) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="min-w-44">Step</TableHead>
+              <TableHead className="sticky left-0 min-w-32 bg-card sm:min-w-44">
+                Step
+              </TableHead>
               {results.map((result) => (
                 <TableHead key={result.lenderId} className="text-right">
                   {result.lenderName}
