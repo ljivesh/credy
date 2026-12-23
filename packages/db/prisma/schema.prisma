@@ -29,6 +29,7 @@ model User {
   updatedAt     DateTime  @updatedAt
   sessions      Session[]
   accounts      Account[]
+  scenarios     Scenario[]
 
   @@map("user")
 }
@@ -114,4 +115,26 @@ model Lender {
   updatedAt               DateTime @updatedAt
 
   @@map("lender")
+}
+
+// A client's details saved by a broker, with the result at the time.
+model Scenario {
+  id           String   @id @default(nanoid())
+  // The broker who saved it. Scenarios are private to their owner.
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  // The client details, shaped like clientInputsSchema in @credy/schemas.
+  inputs       Json
+  // The calculator's answer, shaped like borrowingPowerSchema. Kept so a
+  // saved figure does not change when a lender's rules do.
+  result       Json
+  // When `result` was worked out. Lender rules changed after this make the
+  // result out of date.
+  calculatedAt DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId, updatedAt])
+  @@map("scenario")
 }

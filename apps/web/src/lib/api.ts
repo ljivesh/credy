@@ -4,6 +4,9 @@ import {
   type ClientInputs,
   type Lender,
   lenderSchema,
+  type SaveScenario,
+  type Scenario,
+  scenarioSchema,
 } from '@credy/schemas';
 
 // Requests go to this app's own /api/backend path, which next.config.ts
@@ -22,7 +25,10 @@ export class ApiError extends Error {
   }
 }
 
-/** Calls the NestJS API and returns the JSON body. Throws ApiError on failure. */
+/**
+ * Calls the NestJS API and returns the JSON body (undefined when there is
+ * none). Throws ApiError on failure.
+ */
 async function apiFetch(path: string, init?: RequestInit): Promise<unknown> {
   let res: Response;
   try {
@@ -43,6 +49,8 @@ async function apiFetch(path: string, init?: RequestInit): Promise<unknown> {
         : `Request failed (${res.status}).`;
     throw new ApiError(message, res.status);
   }
+  // 204 No Content, e.g. after a delete.
+  if (res.status === 204) return undefined;
   return res.json();
 }
 
@@ -61,4 +69,43 @@ export async function calculateBorrowingPower(
     body: JSON.stringify(inputs),
   });
   return borrowingPowerSchema.parse(body);
+}
+
+/** The signed-in user's saved scenarios, most recently changed first. */
+export async function fetchScenarios(): Promise<Scenario[]> {
+  return scenarioSchema.array().parse(await apiFetch('/scenarios'));
+}
+
+/** Saves a new scenario. The API calculates and stores the result. */
+export async function createScenario(body: SaveScenario): Promise<Scenario> {
+  const saved = await apiFetch('/scenarios', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  return scenarioSchema.parse(saved);
+}
+
+/** Replaces a saved scenario's name and inputs; the API recalculates. */
+export async function updateScenario(
+  id: string,
+  body: SaveScenario
+): Promise<Scenario> {
+  const saved = await apiFetch(`/scenarios/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+  return scenarioSchema.parse(saved);
+}
+
+/** Works a saved scenario out again with the current lender rules. */
+export async function recalculateScenario(id: string): Promise<Scenario> {
+  const saved = await apiFetch(
+    `/scenarios/${encodeURIComponent(id)}/recalculate`,
+    { method: 'POST' }
+  );
+  return scenarioSchema.parse(saved);
+}
+
+export async function deleteScenario(id: string): Promise<void> {
+  await apiFetch(`/scenarios/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }

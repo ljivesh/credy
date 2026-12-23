@@ -5,6 +5,7 @@ import {
   BankIcon,
   BrushIcon,
   Calculator01Icon,
+  FolderLibraryIcon,
   Home02Icon,
   type HugeiconsIcon,
   Settings02Icon,
@@ -42,6 +43,12 @@ const navGroup2 = [
     title: 'Calculator',
     url: '/calculator',
     icon: Calculator01Icon as HugeiconsIcon,
+    items: [],
+  },
+  {
+    title: 'Scenarios',
+    url: '/scenarios',
+    icon: FolderLibraryIcon as HugeiconsIcon,
     items: [],
   },
   {

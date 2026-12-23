@@ -91,6 +91,7 @@ export function Wizard() {
   const setDraft = useScenarioStore((state) => state.setDraft);
   const setStep = useScenarioStore((state) => state.setStep);
   const showResult = useScenarioStore((state) => state.showResult);
+  const scenario = useScenarioStore((state) => state.scenario);
   const clear = useScenarioStore((state) => state.clear);
 
   // One form for all four steps; each step shows some of its fields.
@@ -217,10 +218,13 @@ export function Wizard() {
         {/* Page heading, with the actions that affect the whole flow. */}
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div className="space-y-1">
-            <h1 className="font-semibold text-2xl">Borrowing power</h1>
+            <h1 className="font-semibold text-2xl">
+              {scenario?.name ?? 'Borrowing power'}
+            </h1>
             <p className="text-muted-foreground text-sm">
-              Enter the client's details once to see how much each lender will
-              lend.
+              {scenario
+                ? 'Editing a saved scenario. Calculate, then save the changes.'
+                : "Enter the client's details once to see how much each lender will lend."}
             </p>
           </div>
           <div className="flex gap-2">

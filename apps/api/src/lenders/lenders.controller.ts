@@ -8,7 +8,7 @@ import { Controller, Get } from '@nestjs/common';
 export class LendersController {
   constructor(private readonly db: PrismaClient) {}
 
-  /** Every lender and its rules, sorted by name. Public: no secrets here. */
+  /** Every lender and its rules, sorted by name. */
   @Get()
   async list(): Promise<Lender[]> {
     const rows = await this.db.lender.findMany({ orderBy: { name: 'asc' } });

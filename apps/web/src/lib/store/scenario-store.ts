@@ -2,6 +2,7 @@ import type {
   BorrowingPower,
   ClientInputs,
   clientInputsSchema,
+  Scenario,
 } from '@credy/schemas';
 import type { z } from 'zod';
 import { create } from 'zustand';
@@ -27,11 +28,28 @@ interface ScenarioState {
   result: BorrowingPower | null;
   /** Which screen is showing: the step-by-step form or the comparison. */
   view: 'form' | 'results';
+  /** The saved scenario these details belong to, if they were saved. */
+  scenario: { id: string; name: string } | null;
+  /** True while the result on screen is exactly what is stored. */
+  isSaved: boolean;
+  /** When the stored result was calculated (ISO date); null if not saved. */
+  calculatedAt: string | null;
+  /** The API says lender rules changed after the stored result was made. */
+  lendersChanged: boolean;
 
   setDraft: (draft: ClientDraft) => void;
   setStep: (step: number) => void;
-  /** Stores a finished calculation and switches to the results. */
+  /**
+   * Stores a fresh calculation and switches to the results. If a saved
+   * scenario is open, it now has unsaved changes.
+   */
   showResult: (inputs: ClientInputs, result: BorrowingPower) => void;
+  /** After a save or recalculation: what is on screen is what is stored. */
+  markSaved: (scenario: Scenario) => void;
+  /** Loads a saved scenario and shows its stored result. */
+  openScenario: (scenario: Scenario, lastStep: number) => void;
+  /** After deleting a scenario: if it is the open one, it is unsaved again. */
+  forgetScenario: (id: string) => void;
   /** Back to the form, on the given step, keeping every answer. */
   editDetails: (step: number) => void;
   clear: () => void;
@@ -46,6 +64,10 @@ export const useScenarioStore = create<ScenarioState>()((set) => ({
   inputs: null,
   result: null,
   view: 'form',
+  scenario: null,
+  isSaved: false,
+  calculatedAt: null,
+  lendersChanged: false,
 
   setDraft: (draft) => set({ draft }),
   setStep: (step) =>
@@ -53,7 +75,35 @@ export const useScenarioStore = create<ScenarioState>()((set) => ({
       step,
       furthestStep: Math.max(state.furthestStep, step),
     })),
-  showResult: (inputs, result) => set({ inputs, result, view: 'results' }),
+  showResult: (inputs, result) =>
+    set({
+      inputs,
+      result,
+      view: 'results',
+      isSaved: false,
+      calculatedAt: null,
+      lendersChanged: false,
+    }),
+  markSaved: (scenario) => set(savedState(scenario)),
+  openScenario: (scenario, lastStep) =>
+    set({
+      ...savedState(scenario),
+      draft: scenario.inputs,
+      step: lastStep,
+      furthestStep: lastStep,
+      view: 'results',
+    }),
+  forgetScenario: (id) =>
+    set((state) =>
+      state.scenario?.id === id
+        ? {
+            scenario: null,
+            isSaved: false,
+            calculatedAt: null,
+            lendersChanged: false,
+          }
+        : {}
+    ),
   editDetails: (step) => set({ view: 'form', step }),
   clear: () =>
     set({
@@ -63,5 +113,21 @@ export const useScenarioStore = create<ScenarioState>()((set) => ({
       inputs: null,
       result: null,
       view: 'form',
+      scenario: null,
+      isSaved: false,
+      calculatedAt: null,
+      lendersChanged: false,
     }),
 }));
+
+/** The part of the state that mirrors a scenario stored in the database. */
+function savedState(scenario: Scenario) {
+  return {
+    scenario: { id: scenario.id, name: scenario.name },
+    inputs: scenario.inputs,
+    result: scenario.result,
+    isSaved: true,
+    calculatedAt: scenario.calculatedAt,
+    lendersChanged: scenario.lendersChanged,
+  };
+}

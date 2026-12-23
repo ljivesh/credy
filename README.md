@@ -48,10 +48,10 @@ pnpm dev                  # web on http://localhost:3000, API on http://localhos
 
 ## Database
 
-`packages/db/prisma/schema.prisma` has six tables: `user`, `session`,
+`packages/db/prisma/schema.prisma` has seven tables: `user`, `session`,
 `account` and `verification` (owned by better-auth, with the admin plugin's
 role and ban columns), `rate_limit` (backs
-better-auth's rate limiter) and `lender`. Add your own models to the same
+better-auth's rate limiter), `lender` and `scenario`. Add your own models to the same
 file and run `pnpm db:migrate`.
 
 ### Lenders
@@ -152,6 +152,35 @@ the real database.
 `@credy/db` is compiled to `packages/db/dist` on install. After changing
 `schema.prisma`, `pnpm db:migrate` then `pnpm db:generate`.
 
+### Scenarios
+
+A scenario is a client's details saved under a name, with the result at
+the time. `apps/api/src/scenarios/`, table `scenario`.
+
+| Route | Does |
+| --- | --- |
+| `GET /scenarios` | The caller's scenarios, most recently changed first |
+| `GET /scenarios/:id` | One scenario |
+| `POST /scenarios` | Save `{ name, inputs }`; the API calculates the result |
+| `PUT /scenarios/:id` | Replace name and inputs; recalculates |
+| `POST /scenarios/:id/recalculate` | Recalculate with the current lender rules |
+| `DELETE /scenarios/:id` | Delete (204) |
+
+- **Private:** every query filters by the signed-in user's id. Someone
+  else's scenario answers 404, the same as one that does not exist.
+- **The browser never sends a result.** It sends the inputs and the API
+  works the result out, so a stored figure always comes from the calculator.
+- **Saved results do not move.** The result is stored (JSON) with
+  `calculatedAt`. Opening a scenario shows that stored result even if a
+  lender's rules changed since.
+- **`lendersChanged`:** each scenario comes back with this flag. It is true
+  when a lender was edited after `calculatedAt`, or the set of lenders
+  differs from the ones in the stored result (one added or removed). The
+  web app then offers Recalculate. `lenders-changed.ts`, unit tested.
+- Inputs and result are JSON columns, parsed with the zod schemas on the
+  way out. A separate column per input would only pay off if scenarios
+  were searched by those values, which they are not.
+
 ## Calculator page
 
 `/calculator` collects the client details (section 1 of the brief) as a
@@ -181,11 +210,16 @@ keeps each screen short without costing a broker ten clicks.
 - **Results** (`results.tsx`) replace the form: one card per lender with
   the maximum borrowing, monthly repayment, rate and which limit applied,
   best first. The best is marked; a lender offering the same amount at a
-  higher rate is marked "2nd best" with both rates shown. Below, a table shows
+  higher rate is marked "2nd best". Below, a table shows
   each lender's working (expenses used, rental income counted, card
   commitment, surplus, both limits). "Edit details" goes back to the
   review step with the answers kept; the old result stays stored until
   the next Calculate replaces it.
+- **Saving:** "Save" on the results asks for a name and stores the
+  scenario. `/scenarios` lists them with Open and Delete. An opened
+  scenario shows its saved result; after editing and recalculating, the
+  button becomes "Save changes". If lender rules changed since the result
+  was saved, a notice offers "Recalculate".
 - Code is in `apps/web/src/app/_components/calculator/`; the steps and
   their fields are listed in `steps.ts`.
 

@@ -13,10 +13,13 @@ import {
   TableHeader,
   TableRow,
 } from '@/app/_components/ui/table';
+import { describeHousehold } from '@/lib/client-summary';
 import { formatAud } from '@/lib/money';
 import { useScenarioStore } from '@/lib/store/scenario-store';
 import { cn } from '@/lib/utils';
 import { AnimatedMoney } from './animated-money';
+import { SaveScenario } from './save-scenario';
+import { StaleResultNotice } from './stale-result-notice';
 import { LAST_STEP } from './steps';
 
 /** "Servicing limit", "DTI limit", or why the servicing limit is $0. */
@@ -29,11 +32,8 @@ function limitLabel(result: LenderResult): string {
 
 /** One line reminding the broker whose numbers these are. */
 function clientSummary(inputs: ClientInputs): string {
-  const dependants =
-    inputs.dependants === 1 ? '1 dependant' : `${inputs.dependants} dependants`;
   return [
-    inputs.applicantType === 'couple' ? 'Couple' : 'Single',
-    dependants,
+    describeHousehold(inputs),
     `${formatAud(inputs.netMonthlyIncome)} net / month`,
     `${inputs.loanTermYears}-year loan`,
   ].join(' · ');
@@ -97,8 +97,7 @@ function LenderCard({
         </p>
         <p className="min-h-5 text-muted-foreground text-sm">
           {isBest && 'Lends the most'}
-          {isRunnerUp &&
-            `Same amount, higher rate (${result.interestRatePct}% vs ${top.interestRatePct}%)`}
+          {isRunnerUp && 'Same amount, higher rate'}
           {gap > 0 && `${formatAud(gap)} less than the most`}
         </p>
       </div>
@@ -257,6 +256,7 @@ function Breakdown({ results }: { results: LenderResult[] }) {
 export function Results() {
   const inputs = useScenarioStore((state) => state.inputs);
   const result = useScenarioStore((state) => state.result);
+  const scenario = useScenarioStore((state) => state.scenario);
   const editDetails = useScenarioStore((state) => state.editDetails);
   const clear = useScenarioStore((state) => state.clear);
 
@@ -270,12 +270,15 @@ export function Results() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="font-semibold text-2xl">Borrowing power</h1>
+          <h1 className="font-semibold text-2xl">
+            {scenario?.name ?? 'Borrowing power'}
+          </h1>
           <p className="text-muted-foreground text-sm">
             {clientSummary(inputs)}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <SaveScenario />
           <Button
             type="button"
             variant="outline"
@@ -289,6 +292,8 @@ export function Results() {
           </Button>
         </div>
       </div>
+
+      <StaleResultNotice />
 
       {results.length === 0 && (
         <p className="rounded-xl border bg-card p-6 text-muted-foreground">
