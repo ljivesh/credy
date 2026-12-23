@@ -1,0 +1,303 @@
+'use client';
+
+import type { ClientInputs, LenderResult } from '@credy/schemas';
+import { Pencil, RotateCcw, Trophy } from 'lucide-react';
+import { motion } from 'motion/react';
+import { Badge } from '@/app/_components/ui/badge';
+import { Button } from '@/app/_components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/app/_components/ui/table';
+import { formatAud } from '@/lib/money';
+import { useScenarioStore } from '@/lib/store/scenario-store';
+import { cn } from '@/lib/utils';
+import { AnimatedMoney } from './animated-money';
+import { LAST_STEP } from './steps';
+
+/** "Servicing limit", "DTI limit", or why the servicing limit is $0. */
+function limitLabel(result: LenderResult): string {
+  if (result.limitApplied === 'dti') return 'DTI limit';
+  if (result.monthlySurplus < 0) return 'Servicing (negative surplus)';
+  if (result.monthlySurplus === 0) return 'Servicing (no surplus)';
+  return 'Servicing limit';
+}
+
+/** One line reminding the broker whose numbers these are. */
+function clientSummary(inputs: ClientInputs): string {
+  const dependants =
+    inputs.dependants === 1 ? '1 dependant' : `${inputs.dependants} dependants`;
+  return [
+    inputs.applicantType === 'couple' ? 'Couple' : 'Single',
+    dependants,
+    `${formatAud(inputs.netMonthlyIncome)} net / month`,
+    `${inputs.loanTermYears}-year loan`,
+  ].join(' · ');
+}
+
+function LenderCard({
+  result,
+  isBest,
+  best,
+  index,
+}: {
+  result: LenderResult;
+  isBest: boolean;
+  /** The highest amount any lender offers, to show the gap to it. */
+  best: number;
+  index: number;
+}) {
+  const gap = best - result.maxBorrowing;
+
+  return (
+    <motion.article
+      // Cards rise in one after another.
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, delay: index * 0.08 }}
+      className={cn(
+        'relative flex flex-col gap-4 rounded-xl border bg-card p-5',
+        isBest && 'border-primary ring-1 ring-primary'
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-semibold text-lg">{result.lenderName}</h3>
+        {isBest && (
+          <Badge className="gap-1">
+            <Trophy className="size-3" /> Lends the most
+          </Badge>
+        )}
+      </div>
+
+      <div>
+        <p className="text-muted-foreground text-xs uppercase tracking-wide">
+          Maximum borrowing
+        </p>
+        <p className="font-bold text-3xl tabular-nums">
+          <AnimatedMoney value={result.maxBorrowing} from={0} />
+        </p>
+        <p className="h-5 text-muted-foreground text-sm">
+          {!isBest && gap > 0 && `${formatAud(gap)} less than the most`}
+        </p>
+      </div>
+
+      <dl className="space-y-2 border-t pt-4 text-sm">
+        <div className="flex justify-between gap-3">
+          <dt className="text-muted-foreground">Monthly repayment</dt>
+          <dd className="font-medium tabular-nums">
+            {formatAud(result.monthlyRepayment)}
+          </dd>
+        </div>
+        <div className="flex justify-between gap-3">
+          <dt className="text-muted-foreground">Interest rate</dt>
+          <dd className="font-medium tabular-nums">
+            {result.interestRatePct}%
+          </dd>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <dt className="text-muted-foreground">Limit applied</dt>
+          <dd>
+            <Badge variant="outline">{limitLabel(result)}</Badge>
+          </dd>
+        </div>
+      </dl>
+    </motion.article>
+  );
+}
+
+/** A row of the breakdown table: one figure, across every lender. */
+function BreakdownRow({
+  label,
+  hint,
+  results,
+  value,
+  emphasise,
+}: {
+  label: string;
+  hint?: string;
+  results: LenderResult[];
+  value: (result: LenderResult) => React.ReactNode;
+  /** Bold the cell for lenders where this row is the limit that applied. */
+  emphasise?: (result: LenderResult) => boolean;
+}) {
+  return (
+    <TableRow>
+      <TableHead scope="row" className="h-auto py-3 font-normal">
+        <span className="text-foreground">{label}</span>
+        {hint && <span className="block text-xs">{hint}</span>}
+      </TableHead>
+      {results.map((result) => (
+        <TableCell
+          key={result.lenderId}
+          className={cn(
+            'text-right tabular-nums',
+            emphasise?.(result) &&
+              'font-semibold text-primary dark:text-blue-400'
+          )}
+        >
+          {value(result)}
+        </TableCell>
+      ))}
+    </TableRow>
+  );
+}
+
+function Breakdown({ results }: { results: LenderResult[] }) {
+  return (
+    <section className="space-y-3">
+      <div>
+        <h3 className="font-semibold text-lg">Why the numbers differ</h3>
+        <p className="text-muted-foreground text-sm">
+          Each lender's working, per month unless stated. The limit that applied
+          is highlighted.
+        </p>
+      </div>
+      <div className="overflow-x-auto rounded-xl border bg-card">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="min-w-44">Step</TableHead>
+              {results.map((result) => (
+                <TableHead key={result.lenderId} className="text-right">
+                  {result.lenderName}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <BreakdownRow
+              label="Living expenses used"
+              hint="Higher of declared and the lender's minimum"
+              results={results}
+              value={(r) => (
+                <>
+                  {formatAud(r.livingExpensesUsed)}
+                  <span className="block font-normal text-muted-foreground text-xs">
+                    {r.expensesBasis === 'declared'
+                      ? 'declared'
+                      : 'lender minimum'}
+                  </span>
+                </>
+              )}
+            />
+            <BreakdownRow
+              label="Rental income counted"
+              results={results}
+              value={(r) => formatAud(r.rentalIncomeCounted)}
+            />
+            <BreakdownRow
+              label="Credit card commitment"
+              results={results}
+              value={(r) => formatAud(r.cardCommitment)}
+            />
+            <BreakdownRow
+              label="Monthly surplus"
+              hint="Left over to repay a new loan"
+              results={results}
+              value={(r) => (
+                <span
+                  className={cn(
+                    r.monthlySurplus < 0 && 'text-destructive dark:text-red-400'
+                  )}
+                >
+                  {formatAud(r.monthlySurplus)}
+                </span>
+              )}
+            />
+            <BreakdownRow
+              label="Assessment rate"
+              hint="Interest rate plus the lender's buffer"
+              results={results}
+              value={(r) => `${r.assessmentRatePct}%`}
+            />
+            <BreakdownRow
+              label="Servicing limit"
+              hint="What the surplus can repay at the assessment rate"
+              results={results}
+              value={(r) => formatAud(r.servicingLimit)}
+              emphasise={(r) => r.limitApplied === 'servicing'}
+            />
+            <BreakdownRow
+              label="DTI limit"
+              hint="Gross income × the lender's cap, less existing debts"
+              results={results}
+              value={(r) => formatAud(r.dtiLimit)}
+              emphasise={(r) => r.limitApplied === 'dti'}
+            />
+          </TableBody>
+        </Table>
+      </div>
+    </section>
+  );
+}
+
+/** The lender comparison shown after Calculate. */
+export function Results() {
+  const inputs = useScenarioStore((state) => state.inputs);
+  const result = useScenarioStore((state) => state.result);
+  const editDetails = useScenarioStore((state) => state.editDetails);
+  const clear = useScenarioStore((state) => state.clear);
+
+  if (!inputs || !result) return null;
+
+  const { results, bestLenderIds } = result;
+  const best = results[0]?.maxBorrowing ?? 0;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="font-semibold text-2xl">Borrowing power</h1>
+          <p className="text-muted-foreground text-sm">
+            {clientSummary(inputs)}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => editDetails(LAST_STEP)}
+          >
+            <Pencil /> Edit details
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={clear}>
+            <RotateCcw /> Start over
+          </Button>
+        </div>
+      </div>
+
+      {results.length === 0 && (
+        <p className="rounded-xl border bg-card p-6 text-muted-foreground">
+          No lenders are set up yet, so there is nothing to compare.
+        </p>
+      )}
+
+      {results.length > 0 && best === 0 && (
+        <p className="rounded-xl border bg-card p-4 text-sm" role="status">
+          No lender will lend to this client on these figures. The breakdown
+          below shows where each one falls short.
+        </p>
+      )}
+
+      {/* Side by side on wide screens, stacked on phones. */}
+      <div className="grid gap-4 md:grid-cols-3">
+        {results.map((lenderResult, index) => (
+          <LenderCard
+            key={lenderResult.lenderId}
+            result={lenderResult}
+            isBest={bestLenderIds.includes(lenderResult.lenderId)}
+            best={best}
+            index={index}
+          />
+        ))}
+      </div>
+
+      {results.length > 0 && <Breakdown results={results} />}
+    </div>
+  );
+}

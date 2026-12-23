@@ -43,6 +43,8 @@ export async function createTestUser(
     email,
     cookie: cookieHeader(headers),
     /** Deletes the user; sessions and accounts go with it. */
-    remove: () => db.user.deleteMany({ where: { email } }),
+    remove: async (): Promise<void> => {
+      await db.user.deleteMany({ where: { email } });
+    },
   };
 }

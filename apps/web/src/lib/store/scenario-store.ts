@@ -1,4 +1,8 @@
-import type { ClientInputs, clientInputsSchema } from '@credy/schemas';
+import type {
+  BorrowingPower,
+  ClientInputs,
+  clientInputsSchema,
+} from '@credy/schemas';
 import type { z } from 'zod';
 import { create } from 'zustand';
 
@@ -16,14 +20,20 @@ interface ScenarioState {
   /** The furthest step reached; the stepper lets you jump back up to here. */
   furthestStep: number;
   /**
-   * The client details last submitted, already validated. null until
-   * Calculate is pressed. The results and chat panels read this.
+   * The client details last calculated, and what the API answered for them.
+   * Both null until Calculate succeeds. They always belong together.
    */
   inputs: ClientInputs | null;
+  result: BorrowingPower | null;
+  /** Which screen is showing: the step-by-step form or the comparison. */
+  view: 'form' | 'results';
 
   setDraft: (draft: ClientDraft) => void;
   setStep: (step: number) => void;
-  setInputs: (inputs: ClientInputs) => void;
+  /** Stores a finished calculation and switches to the results. */
+  showResult: (inputs: ClientInputs, result: BorrowingPower) => void;
+  /** Back to the form, on the given step, keeping every answer. */
+  editDetails: (step: number) => void;
   clear: () => void;
 }
 
@@ -34,6 +44,8 @@ export const useScenarioStore = create<ScenarioState>()((set) => ({
   step: 0,
   furthestStep: 0,
   inputs: null,
+  result: null,
+  view: 'form',
 
   setDraft: (draft) => set({ draft }),
   setStep: (step) =>
@@ -41,6 +53,15 @@ export const useScenarioStore = create<ScenarioState>()((set) => ({
       step,
       furthestStep: Math.max(state.furthestStep, step),
     })),
-  setInputs: (inputs) => set({ inputs }),
-  clear: () => set({ draft: null, step: 0, furthestStep: 0, inputs: null }),
+  showResult: (inputs, result) => set({ inputs, result, view: 'results' }),
+  editDetails: (step) => set({ view: 'form', step }),
+  clear: () =>
+    set({
+      draft: null,
+      step: 0,
+      furthestStep: 0,
+      inputs: null,
+      result: null,
+      view: 'form',
+    }),
 }));

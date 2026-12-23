@@ -133,7 +133,16 @@ Assumptions where the brief is silent:
 - Amounts are JavaScript numbers, rounded to the cent only in the output,
   never between steps.
 
-There is no HTTP endpoint for the calculator yet.
+`POST /borrowing-power` (`borrowing-power.controller.ts`) is the endpoint.
+
+- Body: the client details, checked with `clientInputsSchema`, the same
+  schema the web form uses. `loanTermYears` defaults to 30. Unknown fields
+  are dropped.
+- 200: `{ results, bestLenderIds }`, one result per lender, best first.
+- 400: `{ message: "Validation failed", errors: [{ field, message }] }`,
+  listing every problem at once. `src/common/zod-validation.pipe.ts` does
+  this for any zod schema.
+- 401 when not signed in.
 
 Tests: `*.spec.ts` are unit tests, `test/*.e2e-spec.ts` boot the app against
 the real database.
@@ -149,8 +158,8 @@ then Loan with a review of every answer. Ten inputs in four topical steps
 keeps each screen short without costing a broker ten clicks.
 
 - **One form:** a single react-hook-form instance validated with
-  `clientInputsSchema` from `@credy/schemas`, the same schema the API will
-  use. "Next" checks only the current step's fields (`form.trigger`);
+  `clientInputsSchema` from `@credy/schemas`, the same schema the API
+  uses. "Next" checks only the current step's fields (`form.trigger`);
   Calculate checks everything and jumps to the first step with an error.
 - **Inputs:** choice cards for single/couple, a − / + counter for
   dependants, money boxes that show `12,800` while the form holds `12800`
@@ -160,15 +169,22 @@ keeps each screen short without costing a broker ten clicks.
 - **Keyboard:** each step focuses its first control and Enter moves on.
   Motion is turned off for people who ask their system for reduced motion.
 - **State:** Zustand (`src/lib/store/scenario-store.ts`) holds the draft,
-  the current step and the last submitted inputs, in memory only, so
-  leaving the page and coming back resumes where you were.
-- **API client:** `src/lib/api.ts` is the fetch wrapper for the NestJS API,
-  through the `/api/backend` proxy. The page does not call it yet: lenders
-  are not listed before calculating, they will appear with the results.
+  the current step, and the last calculated inputs with their result, in
+  memory only, so leaving the page and coming back resumes where you were.
+- **Calculate:** a TanStack Query mutation posts the inputs to
+  `POST /borrowing-power` through `src/lib/api.ts` and the `/api/backend`
+  proxy. The response is parsed with `borrowingPowerSchema`. No borrowing
+  maths runs in the browser. If the request fails, a message appears above
+  the button and the answers are kept.
+- **Results** (`results.tsx`) replace the form: one card per lender with
+  the maximum borrowing, monthly repayment, rate and which limit applied,
+  best first, with every tied best lender marked. Below, a table shows
+  each lender's working (expenses used, rental income counted, card
+  commitment, surplus, both limits). "Edit details" goes back to the
+  review step with the answers kept; the old result stays stored until
+  the next Calculate replaces it.
 - Code is in `apps/web/src/app/_components/calculator/`; the steps and
   their fields are listed in `steps.ts`.
-- Calculate only stores the inputs and shows a confirmation for now; there
-  is no calculator endpoint yet.
 
 ## Auth
 

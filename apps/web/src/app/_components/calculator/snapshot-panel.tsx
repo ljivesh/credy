@@ -1,11 +1,9 @@
 'use client';
 
-import { animate, useReducedMotion } from 'motion/react';
-import { useEffect, useRef } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
-import { formatAud } from '@/lib/money';
 import type { ClientDraft, ClientFormValues } from '@/lib/store/scenario-store';
 import { cn } from '@/lib/utils';
+import { AnimatedMoney } from './animated-money';
 import {
   FIELD_LABELS,
   FIELD_UNITS,
@@ -21,34 +19,6 @@ const TEXT_FIELDS: FieldName[] = [
   'dependants',
   'loanTermYears',
 ];
-
-/** A dollar amount that counts up or down to its new value. */
-function AnimatedMoney({ value }: { value: number }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const previous = useRef(value);
-  const reducedMotion = useReducedMotion();
-
-  useEffect(() => {
-    const from = previous.current;
-    previous.current = value;
-    const element = ref.current;
-    if (!element || reducedMotion || from === value) return;
-
-    const controls = animate(from, value, {
-      duration: 0.4,
-      onUpdate: (latest) => {
-        element.textContent = formatAud(Math.round(latest));
-      },
-      // Finish on the exact value (the steps in between are rounded).
-      onComplete: () => {
-        element.textContent = formatAud(value);
-      },
-    });
-    return () => controls.stop();
-  }, [value, reducedMotion]);
-
-  return <span ref={ref}>{formatAud(value)}</span>;
-}
 
 function SnapshotRows({ draft }: { draft: ClientDraft }) {
   return (

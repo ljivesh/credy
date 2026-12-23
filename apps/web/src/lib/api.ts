@@ -1,4 +1,10 @@
-import { type Lender, lenderSchema } from '@credy/schemas';
+import {
+  type BorrowingPower,
+  borrowingPowerSchema,
+  type ClientInputs,
+  type Lender,
+  lenderSchema,
+} from '@credy/schemas';
 
 // Requests go to this app's own /api/backend path, which next.config.ts
 // forwards to the NestJS API. The session cookie travels with them.
@@ -44,4 +50,15 @@ async function apiFetch(path: string, init?: RequestInit): Promise<unknown> {
 export async function fetchLenders(): Promise<Lender[]> {
   // Parsed, not cast: the page fails loudly if the API's shape ever changes.
   return lenderSchema.array().parse(await apiFetch('/lenders'));
+}
+
+/** Asks the API how much each lender will lend this client. */
+export async function calculateBorrowingPower(
+  inputs: ClientInputs
+): Promise<BorrowingPower> {
+  const body = await apiFetch('/borrowing-power', {
+    method: 'POST',
+    body: JSON.stringify(inputs),
+  });
+  return borrowingPowerSchema.parse(body);
 }

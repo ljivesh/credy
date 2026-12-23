@@ -6,12 +6,25 @@ import {
   DEFAULT_LOAN_TERM_YEARS,
 } from '@credy/schemas';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeft, ArrowRight, RotateCcw, Sparkles } from 'lucide-react';
+import { useMutation } from '@tanstack/react-query';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Loader2,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react';
 import { MotionConfig, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { type FieldErrors, useForm } from 'react-hook-form';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from '@/app/_components/ui/alert';
 import { Button } from '@/app/_components/ui/button';
 import { Form } from '@/app/_components/ui/form';
+import { ApiError, calculateBorrowingPower } from '@/lib/api';
 import {
   type ClientDraft,
   type ClientFormValues,
@@ -58,13 +71,26 @@ function stepsWithErrors(errors: FieldErrors<ClientFormValues>): number[] {
   );
 }
 
+/** What to tell the broker when the calculation request fails. */
+function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 401) return 'You have been signed out. Sign in again.';
+    // 0: this app could not be reached. 5xx: it could not reach the API.
+    if (error.status === 0 || error.status >= 500) {
+      return 'The calculator service is not responding.';
+    }
+    if (error.status === 400) return 'The service rejected these details.';
+  }
+  return 'Something went wrong.';
+}
+
 export function Wizard() {
   const draft = useScenarioStore((state) => state.draft);
   const step = useScenarioStore((state) => state.step);
   const furthestStep = useScenarioStore((state) => state.furthestStep);
   const setDraft = useScenarioStore((state) => state.setDraft);
   const setStep = useScenarioStore((state) => state.setStep);
-  const setInputs = useScenarioStore((state) => state.setInputs);
+  const showResult = useScenarioStore((state) => state.showResult);
   const clear = useScenarioStore((state) => state.clear);
 
   // One form for all four steps; each step shows some of its fields.
@@ -124,8 +150,14 @@ export function Wizard() {
     if (valid) goTo(step + 1);
   }
 
+  // The calculation happens in the API; this sends the inputs and waits.
+  const calculation = useMutation({
+    mutationFn: calculateBorrowingPower,
+    onSuccess: (result, inputs) => showResult(inputs, result),
+  });
+
   function onValid(inputs: ClientInputs) {
-    setInputs(inputs);
+    calculation.mutate(inputs);
   }
 
   function onInvalid(errors: FieldErrors<ClientFormValues>) {
@@ -164,6 +196,7 @@ export function Wizard() {
   }
 
   function onReset() {
+    calculation.reset();
     clear();
     form.reset(EMPTY_FORM);
     setDirection(-1);
@@ -242,6 +275,20 @@ export function Wizard() {
               {step === 3 && <LoanStep onEdit={goTo} />}
             </motion.div>
 
+            {calculation.isError && (
+              <Alert
+                variant="destructive"
+                role="alert"
+                className="dark:border-red-400/50 dark:text-red-400"
+              >
+                <AlertTitle>Could not calculate</AlertTitle>
+                <AlertDescription>
+                  {errorMessage(calculation.error)} Your details are still here;
+                  press Calculate to try again.
+                </AlertDescription>
+              </Alert>
+            )}
+
             <div className="flex items-center justify-between gap-2 border-t pt-5">
               <Button
                 type="button"
@@ -251,13 +298,17 @@ export function Wizard() {
               >
                 <ArrowLeft /> Back
               </Button>
-              <Button type="submit">
-                {step < LAST_STEP ? (
+              <Button type="submit" disabled={calculation.isPending}>
+                {step < LAST_STEP && (
                   <>
                     Next <ArrowRight />
                   </>
-                ) : (
-                  'Calculate'
+                )}
+                {step === LAST_STEP && !calculation.isPending && 'Calculate'}
+                {step === LAST_STEP && calculation.isPending && (
+                  <>
+                    <Loader2 className="animate-spin" /> Calculating
+                  </>
                 )}
               </Button>
             </div>
