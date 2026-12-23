@@ -1,8 +1,6 @@
 'use client';
 import { ArrowLeft02Icon } from 'hugeicons-react';
-import { PRIVACY_POLICY_LINK, TERMS_OF_SERVICE_LINK } from '@/config/constants';
 import { useAuthStore } from '@/lib/store/auth-store';
-import { absoluteUrl } from '@/lib/utils';
 import { Button } from '../ui/button';
 import { Separator } from '../ui/separator';
 import LoginForm from './login';
@@ -45,28 +43,6 @@ export default function AuthWrapper() {
                 >
                   New User? Create New Account
                 </Button>
-              </div>
-              <div className="mt-3 flex justify-center">
-                <p className="text-muted-foreground text-xs">
-                  By continuing, you agree to our{' '}
-                  <a
-                    href={PRIVACY_POLICY_LINK || absoluteUrl('/privacy')}
-                    target="_blank"
-                    className="underline"
-                    rel="noreferrer"
-                  >
-                    Privacy Policy
-                  </a>{' '}
-                  and{' '}
-                  <a
-                    href={TERMS_OF_SERVICE_LINK || absoluteUrl('/terms')}
-                    target="_blank"
-                    className="underline"
-                    rel="noreferrer"
-                  >
-                    T&amp;Cs
-                  </a>
-                </p>
               </div>
             </>
           )}

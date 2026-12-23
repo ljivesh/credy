@@ -7,7 +7,6 @@ import {
   TabsList,
   TabsTrigger,
 } from '@/app/_components/ui/tabs-modified';
-import { ExternalLinks } from './ExternalLinks';
 import GeneralSettings from './general/page';
 import { GeneralSettingsFormSkeleton } from './general/Skeleton';
 import DeleteAccount from './profile/DeleteAccount';
@@ -24,8 +23,6 @@ export default function Settings() {
             Manage settings and preferences.
           </p>
         </div>
-
-        <ExternalLinks />
       </div>
 
       <Tabs defaultValue="general" className="space-y-4">

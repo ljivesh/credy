@@ -49,11 +49,6 @@ export const metadata: Metadata = {
       'max-snippet': -1,
     },
   },
-  icons: {
-    icon: '/favicon.ico',
-    shortcut: '/favicon.ico',
-    apple: '/favicon.ico',
-  },
   openGraph: {
     type: 'website',
     locale: 'en_US',
@@ -61,21 +56,11 @@ export const metadata: Metadata = {
     siteName: APP_NAME,
     title: APP_TITLE,
     description: APP_DESCRIPTION,
-    images: [
-      {
-        url: '/images/og-image.webp',
-        width: 1200,
-        height: 630,
-        alt: APP_TITLE,
-        type: 'image/webp',
-      },
-    ],
   },
   twitter: {
     card: 'summary_large_image',
     title: APP_TITLE,
     description: APP_DESCRIPTION,
-    images: ['/images/og-image.webp'],
   },
   category: 'technology',
   other: {

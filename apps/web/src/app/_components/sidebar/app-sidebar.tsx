@@ -22,13 +22,7 @@ import {
   SidebarRail,
   useSidebar,
 } from '@/app/_components/ui/sidebar';
-import ThemedImage from '@/app/_components/ui/ThemedImage';
-import {
-  LOGO_DARK,
-  LOGO_DARK_SQUARE,
-  LOGO_LIGHT,
-  LOGO_LIGHT_SQUARE,
-} from '@/config/constants';
+import { APP_NAME } from '@/config/constants';
 import { useClientSession } from '@/hooks/use-auth-session';
 import { isValidUrl, titleCase } from '@/lib/utils';
 
@@ -101,22 +95,13 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
       <SidebarHeader className="mt-3 p-2">
         <div className="mx-auto flex items-center justify-between">
           {isMobile || open ? (
-            <ThemedImage
-              lightSrc={LOGO_LIGHT}
-              darkSrc={LOGO_DARK}
-              alt="Logo"
-              height={40}
-              className="ml-2 h-5 sm:h-6 md:h-8"
-            />
+            <span className="ml-2 font-bold text-2xl tracking-tight">
+              {APP_NAME}
+            </span>
           ) : (
-            <ThemedImage
-              lightSrc={LOGO_LIGHT_SQUARE}
-              darkSrc={LOGO_DARK_SQUARE}
-              alt="Logo"
-              width={48}
-              height={48}
-              className="mb-4 w-12"
-            />
+            <span className="mb-4 flex size-8 items-center justify-center rounded-lg bg-primary font-bold text-primary-foreground">
+              {APP_NAME[0]}
+            </span>
           )}
         </div>
         {mounted && <Separator className="my-2" />}
