@@ -141,7 +141,7 @@ describe('clientInputsSchema', () => {
   it('reports a missing field', () => {
     const { netMonthlyIncome: _income, ...rest } = couple;
     expect(errorsFor(clientInputsSchema, rest)).toEqual([
-      'Net monthly income must be a number',
+      'Net monthly income is required',
     ]);
   });
 });

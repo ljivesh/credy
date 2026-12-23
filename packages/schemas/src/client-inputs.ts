@@ -1,9 +1,17 @@
 import { z } from 'zod';
 
+// "X is required" for a missing value, "X must be a number" for a wrong one.
+function numberError(label: string) {
+  return (issue: { input?: unknown }) =>
+    issue.input === undefined
+      ? `${label} is required`
+      : `${label} must be a number`;
+}
+
 // Amounts are Australian dollars. Cents are allowed; negatives are not.
 function money(label: string) {
   return z
-    .number({ error: `${label} must be a number` })
+    .number({ error: numberError(label) })
     .min(0, `${label} cannot be negative`)
     .max(100_000_000, `${label} is too large`);
 }
@@ -23,7 +31,7 @@ export const DEFAULT_LOAN_TERM_YEARS = 30;
 export const clientInputsSchema = z.object({
   applicantType: applicantTypeSchema,
   dependants: z
-    .number({ error: 'Number of dependants must be a number' })
+    .number({ error: numberError('Number of dependants') })
     .int('Number of dependants must be a whole number')
     .min(0, 'Number of dependants cannot be negative')
     .max(20, 'Number of dependants cannot be more than 20'),
@@ -44,7 +52,7 @@ export const clientInputsSchema = z.object({
   creditCardLimits: money('Credit card limits'),
 
   loanTermYears: z
-    .number({ error: 'Loan term must be a number' })
+    .number({ error: numberError('Loan term') })
     .int('Loan term must be a whole number of years')
     .min(1, 'Loan term must be at least 1 year')
     .max(40, 'Loan term cannot be more than 40 years')

@@ -13,7 +13,7 @@ packages/schemas  Zod schemas shared by the web app and the API (@credy/schemas)
 apps/api        NestJS 12 REST API (ESM), imports @credy/db
 ```
 
-One `.env` at the repo root is read by both `apps/web` and `packages/db`.
+One `.env` at the repo root is read by `apps/web`, `apps/api` and `packages/db`.
 
 ## Run locally
 
@@ -95,6 +95,7 @@ The tests hit the real database:
 
 - `GET /health`: the process is up.
 - `GET /health/db`: the database answers a query (503 if not).
+- `GET /lenders`: every lender and its rules, sorted by name.
 - `src/config/env.ts` validates environment variables at startup.
 - `src/prisma/prisma.module.ts` makes `PrismaClient` injectable in any module.
 - CORS allows `NEXT_PUBLIC_APP_URL`. Requests are not authenticated yet.
@@ -104,6 +105,23 @@ the real database.
 
 `@credy/db` is compiled to `packages/db/dist` on install. After changing
 `schema.prisma`, `pnpm db:migrate` then `pnpm db:generate`.
+
+## Calculator page
+
+`/calculator` has the client details form (section 1 of the brief).
+
+- **Form:** shadcn/ui form components on react-hook-form, validated with
+  `clientInputsSchema` from `@credy/schemas`, the same schema the API will
+  use. Fields are checked as they are typed; submit shows every error.
+  Code in `apps/web/src/app/_components/calculator/`.
+- **State:** Zustand (`src/lib/store/scenario-store.ts`) holds the last
+  submitted, validated inputs, in memory only. The results and chat panels
+  will read from it.
+- **Server data:** TanStack Query loads the lender list from `GET /lenders`
+  (`src/hooks/use-lenders.ts`, fetch wrapper in `src/lib/api.ts`). The
+  browser calls the API at `NEXT_PUBLIC_API_URL`.
+- Submitting only stores the inputs and shows a confirmation for now; there
+  is no calculator endpoint yet.
 
 ## Auth
 

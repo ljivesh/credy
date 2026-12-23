@@ -4,6 +4,7 @@ import { isAdmin } from '@credy/schemas';
 import {
   BankIcon,
   BrushIcon,
+  Calculator01Icon,
   Home02Icon,
   type HugeiconsIcon,
   Settings02Icon,
@@ -35,6 +36,12 @@ const navGroup2 = [
     url: '/dashboard',
     icon: Home02Icon as HugeiconsIcon,
     isActive: true,
+    items: [],
+  },
+  {
+    title: 'Calculator',
+    url: '/calculator',
+    icon: Calculator01Icon as HugeiconsIcon,
     items: [],
   },
   {
