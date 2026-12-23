@@ -66,7 +66,9 @@ function LenderCard({
       transition={{ duration: 0.3, delay: index * 0.08 }}
       className={cn(
         'relative flex flex-col gap-4 rounded-xl border bg-card p-5',
-        isBest && 'border-primary ring-1 ring-primary'
+        isBest && 'border-primary ring-1 ring-primary',
+        // A quieter version of the best card's border.
+        isRunnerUp && 'border-primary/50'
       )}
     >
       <div className="flex items-center justify-between gap-2">
@@ -77,7 +79,12 @@ function LenderCard({
           </Badge>
         )}
         {isRunnerUp && (
-          <Badge variant="secondary">{PLACES[index] ?? 'Same amount'}</Badge>
+          <Badge
+            variant="outline"
+            className="border-primary/50 text-primary dark:text-blue-400"
+          >
+            {PLACES[index] ?? 'Same amount'}
+          </Badge>
         )}
       </div>
 
