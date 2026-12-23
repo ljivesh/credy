@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@/app/_components/ui/dropdown-menu';
 import { describeHousehold } from '@/lib/client-summary';
-import { formatDay } from '@/lib/dates';
+import { formatWhen } from '@/lib/dates';
 import { formatAud } from '@/lib/money';
 
 interface ScenarioRowProps {
@@ -31,31 +31,39 @@ export function ScenarioRow({
   const { inputs, result } = scenario;
   const top = result.results[0];
   const canBorrow = top !== undefined && top.maxBorrowing > 0;
+  // When the result shown was calculated, which is also the list's order.
+  const when = formatWhen(scenario.calculatedAt);
 
   return (
     <li className="relative flex items-center gap-3 px-4 py-3 transition-colors focus-within:bg-accent/40 hover:bg-accent/40 sm:gap-6 sm:px-5">
       <div className="min-w-0 flex-1 space-y-0.5">
-        <h2 className="truncate font-medium">
-          {/* The whole row opens the scenario: this button's ::after covers
-              it. The actions menu sits above that layer (z-10). */}
-          <button
-            type="button"
-            onClick={onOpen}
-            className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-          >
-            {scenario.name}
-          </button>
-        </h2>
+        <div className="flex items-center gap-2">
+          <h2 className="truncate font-medium">
+            {/* The whole row opens the scenario: this button's ::after
+                covers it. The actions menu sits above that layer (z-10). */}
+            <button
+              type="button"
+              onClick={onOpen}
+              className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+            >
+              {scenario.name}
+            </button>
+          </h2>
+          {/* Beside the name, so every row keeps the same height. */}
+          {scenario.lendersChanged && (
+            <Badge
+              variant="outline"
+              className="shrink-0 border-amber-500/50 font-normal"
+            >
+              Lender rules changed
+            </Badge>
+          )}
+        </div>
         <p className="truncate text-muted-foreground text-sm">
           {describeHousehold(inputs)} · {inputs.loanTermYears} yrs
           {/* On phones the date moves here; its own column is hidden. */}
-          <span className="md:hidden"> · {formatDay(scenario.updatedAt)}</span>
+          <span className="md:hidden"> · {when}</span>
         </p>
-        {scenario.lendersChanged && (
-          <Badge variant="outline" className="border-amber-500/50 font-normal">
-            Lender rules changed
-          </Badge>
-        )}
       </div>
 
       <div className="shrink-0 space-y-0.5 text-right">
@@ -70,7 +78,7 @@ export function ScenarioRow({
       </div>
 
       <p className="hidden shrink-0 whitespace-nowrap text-right text-muted-foreground text-sm md:block">
-        Saved {formatDay(scenario.updatedAt)}
+        {when}
       </p>
 
       <DropdownMenu>

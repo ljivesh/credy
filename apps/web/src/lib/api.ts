@@ -71,7 +71,7 @@ export async function calculateBorrowingPower(
   return borrowingPowerSchema.parse(body);
 }
 
-/** The signed-in user's saved scenarios, most recently changed first. */
+/** The signed-in user's saved scenarios, most recently calculated first. */
 export async function fetchScenarios(): Promise<Scenario[]> {
   return scenarioSchema.array().parse(await apiFetch('/scenarios'));
 }

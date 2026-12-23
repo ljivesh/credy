@@ -138,9 +138,11 @@ describe('scenarios (e2e)', () => {
     });
   });
 
-  it('lists only the caller’s scenarios, most recently changed first', async () => {
+  it('lists only the caller’s scenarios, most recently calculated first', async () => {
     const first = await save(bob, 'Bob first');
     const second = await save(bob, 'Bob second');
+    // Renaming the older one must not move it to the top.
+    await as(bob).patch(`/scenarios/${first.id}`, { name: 'Bob 1' }).expect(200);
 
     const res = await as(bob).get('/scenarios').expect(200);
     const list = scenarioSchema.array().parse(res.body);

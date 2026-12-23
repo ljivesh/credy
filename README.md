@@ -159,7 +159,7 @@ the time. `apps/api/src/scenarios/`, table `scenario`.
 
 | Route | Does |
 | --- | --- |
-| `GET /scenarios` | The caller's scenarios, most recently changed first |
+| `GET /scenarios` | The caller's scenarios, most recently calculated first |
 | `GET /scenarios/:id` | One scenario |
 | `POST /scenarios` | Save `{ name, inputs }`; the API calculates the result |
 | `PUT /scenarios/:id` | Replace name and inputs; recalculates |

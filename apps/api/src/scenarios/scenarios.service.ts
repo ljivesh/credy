@@ -22,12 +22,15 @@ export class ScenariosService {
     private readonly calculator: CalculatorService
   ) {}
 
-  /** The user's scenarios, most recently changed first. */
+  /**
+   * The user's scenarios, most recently calculated first. Not by updatedAt:
+   * renaming a scenario must not move it to the top.
+   */
   async list(userId: string): Promise<Scenario[]> {
     const [rows, lenders] = await Promise.all([
       this.db.scenario.findMany({
         where: { userId },
-        orderBy: { updatedAt: 'desc' },
+        orderBy: [{ calculatedAt: 'desc' }, { createdAt: 'desc' }],
       }),
       this.lenderStamps(),
     ]);
