@@ -55,8 +55,10 @@ Open http://localhost:3000 and sign up. The assistant needs `LLM_API_KEY`,
 
 `docker-compose.deploy.yml` is the same stack for a server with a reverse
 proxy in front. It publishes no ports and has no default passwords; the
-variables it needs are listed at the top of the file. The live copy runs
-on a Dokploy server, which builds from this repo and routes HTTPS to `web`.
+variables it needs are listed at the top of the file.
+
+Live at **https://credy.menma.me**, on a Dokploy server that builds from
+this repo and routes HTTPS to `web`. Sign up to try it.
 
 ## CI
 
