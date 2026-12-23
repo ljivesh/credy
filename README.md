@@ -253,10 +253,19 @@ keeps each screen short without costing a broker ten clicks.
 - Code is in `apps/web/src/app/_components/calculator/`; the steps and
   their fields are listed in `steps.ts`.
 
-## Assistant page
+## Assistant
 
-`/assistant` is a chat with the model behind `POST /chat`.
+The assistant is on every dashboard page, not a page of its own, so a
+client's figures stay on screen beside the conversation.
 
+- **Prompt bar** (`assistant-bar.tsx`): floats at the bottom of the page.
+  Sending a question opens the panel; "Open chat" brings a conversation
+  back.
+- **Side panel** (`assistant-panel.tsx`): docks on the right on wide
+  screens and the page narrows to make room; on small screens it covers
+  the page. It has New chat, Stop, Try again and Close (also Escape).
+  Closing hides it without ending the conversation.
+- Both are mounted once in `src/app/(dashboard)/layout.tsx`.
 - **Components:** `src/app/_components/prompt-kit/` holds the chat
   building blocks (scrolling container, message, prompt box, markdown)
   taken from [prompt-kit](https://www.prompt-kit.com) and trimmed: no code

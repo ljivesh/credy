@@ -16,7 +16,11 @@ interface ChatState {
   status: 'idle' | 'waiting' | 'streaming';
   /** Why the last reply failed, if it did. */
   error: string | null;
+  /** Whether the side panel with the conversation is showing. */
+  isOpen: boolean;
 
+  open: () => void;
+  close: () => void;
   send: (text: string) => Promise<void>;
   /** Asks again for a reply to the last message, after a failure. */
   retry: () => Promise<void>;
@@ -87,6 +91,12 @@ export const useChatStore = create<ChatState>()((set, get) => {
     messages: [],
     status: 'idle',
     error: null,
+    isOpen: false,
+
+    open: () => set({ isOpen: true }),
+    // Closing only hides the panel: a reply being written carries on, and
+    // the conversation is still there when the panel is opened again.
+    close: () => set({ isOpen: false }),
 
     send: async (text) => {
       const content = text.trim();

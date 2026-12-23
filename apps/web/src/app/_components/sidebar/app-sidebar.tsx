@@ -2,7 +2,6 @@
 
 import { isAdmin } from '@credy/schemas';
 import {
-  AiChat02Icon,
   BankIcon,
   BrushIcon,
   Calculator01Icon,
@@ -50,12 +49,6 @@ const navGroup2 = [
     title: 'Scenarios',
     url: '/scenarios',
     icon: FolderLibraryIcon as HugeiconsIcon,
-    items: [],
-  },
-  {
-    title: 'Assistant',
-    url: '/assistant',
-    icon: AiChat02Icon as HugeiconsIcon,
     items: [],
   },
   {

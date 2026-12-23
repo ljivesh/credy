@@ -1,7 +1,14 @@
 'use client';
 
 import { CHAT_MESSAGE_MAX } from '@credy/schemas';
-import { ArrowUp, RotateCcw, Sparkles, Square, SquarePen } from 'lucide-react';
+import {
+  ArrowUp,
+  RotateCcw,
+  Sparkles,
+  Square,
+  SquarePen,
+  X,
+} from 'lucide-react';
 import { useState } from 'react';
 import {
   ChatContainerContent,
@@ -19,13 +26,19 @@ import { useChatStore } from '@/lib/store/chat-store';
 
 const SUGGESTIONS = [
   'What is an assessment rate buffer?',
-  'Why would a lender use its own living expense figure instead of the declared one?',
+  'Why would a lender use its own living expense figure?',
   'How does a debt-to-income limit cap borrowing?',
   'Why do lenders count only part of rental income?',
 ];
 
-/** The assistant page: the conversation, and the box to write in. */
-export function Assistant() {
+/**
+ * The assistant's side panel: the conversation and a message box.
+ * On wide screens it docks beside the page, which stays usable, so a
+ * client's figures can be read next to the answer. On small screens it
+ * covers the page.
+ */
+export function AssistantPanel() {
+  const isOpen = useChatStore((state) => state.isOpen);
   const messages = useChatStore((state) => state.messages);
   const status = useChatStore((state) => state.status);
   const error = useChatStore((state) => state.error);
@@ -33,7 +46,10 @@ export function Assistant() {
   const retry = useChatStore((state) => state.retry);
   const stop = useChatStore((state) => state.stop);
   const reset = useChatStore((state) => state.reset);
+  const close = useChatStore((state) => state.close);
   const [draft, setDraft] = useState('');
+
+  if (!isOpen) return null;
 
   const isBusy = status !== 'idle';
   const isEmpty = messages.length === 0;
@@ -45,36 +61,57 @@ export function Assistant() {
   }
 
   return (
-    // Fills the space under the page header, so only the messages scroll.
-    <div className="mx-auto flex h-[calc(100dvh-6.5rem)] max-w-3xl flex-col">
-      <div className="flex shrink-0 items-center justify-between gap-3 pb-3">
-        <h1 className="font-semibold text-2xl">Assistant</h1>
-        {!isEmpty && (
-          <Button type="button" variant="ghost" size="sm" onClick={reset}>
-            <SquarePen /> New chat
+    <aside
+      aria-label="Assistant"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') close();
+      }}
+      // Small screens: over the whole page. Large: a column that stays in
+      // view (sticky, full window height) while the page beside it scrolls.
+      className="fixed inset-0 z-40 flex flex-col bg-background lg:sticky lg:inset-auto lg:top-0 lg:z-auto lg:h-svh lg:w-[26rem] lg:shrink-0 lg:border-l"
+    >
+      <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b px-4">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <Sparkles
+            aria-hidden
+            className="size-4 text-primary dark:text-blue-400"
+          />
+          Assistant
+        </h2>
+        <div className="flex items-center gap-1">
+          {!isEmpty && (
+            <Button type="button" variant="ghost" size="sm" onClick={reset}>
+              <SquarePen /> New chat
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label="Close the assistant"
+            onClick={close}
+          >
+            <X />
           </Button>
-        )}
+        </div>
       </div>
 
       {isEmpty ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-6 pb-6 text-center">
-          <div className="space-y-2">
-            <span className="mx-auto flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary dark:text-blue-400">
-              <Sparkles className="size-5" />
-            </span>
-            <h2 className="font-semibold text-xl">Ask about lending</h2>
-            <p className="mx-auto max-w-md text-muted-foreground text-sm">
-              Questions about serviceability, buffers, expenses and limits. For
-              a client's actual figures, use the Calculator.
+        <div className="flex min-h-0 flex-1 flex-col justify-end gap-4 overflow-y-auto p-4">
+          <div className="space-y-1">
+            <h3 className="font-semibold text-lg">Ask about lending</h3>
+            <p className="text-muted-foreground text-sm">
+              Serviceability, buffers, expenses and limits. For a client's
+              actual figures, use the Calculator.
             </p>
           </div>
-          <div className="grid w-full gap-2 sm:grid-cols-2">
+          <div className="grid gap-2">
             {SUGGESTIONS.map((suggestion) => (
               <button
                 key={suggestion}
                 type="button"
                 onClick={() => void send(suggestion)}
-                className="rounded-xl border bg-card px-4 py-3 text-left text-sm transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="rounded-xl border bg-card px-3 py-2.5 text-left text-sm transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {suggestion}
               </button>
@@ -83,17 +120,20 @@ export function Assistant() {
         </div>
       ) : (
         <ChatContainerRoot className="min-h-0 flex-1">
-          <ChatContainerContent className="gap-6 px-1 py-4">
+          <ChatContainerContent className="gap-5 p-4">
             {messages.map((message) =>
               message.role === 'user' ? (
                 <Message key={message.id} className="justify-end">
-                  <MessageContent className="max-w-[85%] whitespace-pre-wrap rounded-3xl px-4 py-2.5">
+                  <MessageContent className="max-w-[85%] whitespace-pre-wrap rounded-3xl px-4 py-2 text-sm">
                     {message.content}
                   </MessageContent>
                 </Message>
               ) : (
                 <Message key={message.id}>
-                  <MessageContent markdown className="bg-transparent p-0">
+                  <MessageContent
+                    markdown
+                    className="min-w-0 bg-transparent p-0 text-sm"
+                  >
                     {message.content}
                   </MessageContent>
                 </Message>
@@ -109,7 +149,7 @@ export function Assistant() {
             {error && (
               <div
                 role="alert"
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/50 px-4 py-3 text-sm dark:border-red-400/50"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/50 px-3 py-2.5 text-sm dark:border-red-400/50"
               >
                 <p className="text-destructive dark:text-red-400">{error}</p>
                 <Button
@@ -126,7 +166,7 @@ export function Assistant() {
         </ChatContainerRoot>
       )}
 
-      <div className="shrink-0 space-y-2 pt-2">
+      <div className="shrink-0 space-y-2 p-4 pt-2">
         <PromptInput
           value={draft}
           onValueChange={setDraft}
@@ -137,6 +177,7 @@ export function Assistant() {
             placeholder="Ask about lending…"
             aria-label="Message the assistant"
             maxLength={CHAT_MESSAGE_MAX}
+            // The panel appears because the broker asked for it.
             autoFocus
           />
           <PromptInputActions className="justify-end px-1 pb-1">
@@ -174,6 +215,6 @@ export function Assistant() {
           can be wrong.
         </p>
       </div>
-    </div>
+    </aside>
   );
 }
