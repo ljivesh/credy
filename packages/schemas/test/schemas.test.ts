@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { clientInputsSchema, lenderRulesSchema } from '../src/index.js';
+import {
+  clientInputsSchema,
+  isAdmin,
+  lenderRulesSchema,
+} from '../src/index.js';
 
 const lenderA = {
   name: 'Lender A',
@@ -139,5 +143,18 @@ describe('clientInputsSchema', () => {
     expect(errorsFor(clientInputsSchema, rest)).toEqual([
       'Net monthly income must be a number',
     ]);
+  });
+});
+
+describe('isAdmin', () => {
+  it('is true only for the admin role', () => {
+    expect(isAdmin({ role: 'admin' })).toBe(true);
+    expect(isAdmin({ role: 'user' })).toBe(false);
+    expect(isAdmin({ role: null })).toBe(false);
+    expect(isAdmin({})).toBe(false);
+    expect(isAdmin(null)).toBe(false);
+    expect(isAdmin(undefined)).toBe(false);
+    // The admin plugin can store several roles as "a,b"; we do not use that.
+    expect(isAdmin({ role: 'user,admin' })).toBe(false);
   });
 });

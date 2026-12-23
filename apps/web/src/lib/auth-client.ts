@@ -1,6 +1,9 @@
+import { adminClient } from 'better-auth/client/plugins';
 import { createAuthClient } from 'better-auth/react';
 
 export const authClient = createAuthClient({
+  // Adds `role` to the session user's type and the authClient.admin.* calls.
+  plugins: [adminClient()],
   fetchOptions: {
     onError: (context) => {
       const { response } = context;

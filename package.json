@@ -19,6 +19,7 @@
     "db:migrate": "pnpm --filter @credy/db migrate:dev",
     "db:deploy": "pnpm --filter @credy/db migrate:deploy",
     "db:seed": "pnpm --filter @credy/db seed",
+    "db:make-admin": "pnpm --filter @credy/db make-admin",
     "db:studio": "pnpm --filter @credy/db studio",
     "dev:web": "pnpm --filter @credy/web dev",
     "dev:api": "pnpm --filter @credy/api dev",

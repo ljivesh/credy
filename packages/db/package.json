@@ -18,7 +18,8 @@
     "test": "vitest run",
     "postinstall": "pnpm run build",
     "build": "prisma generate && tsc -p tsconfig.build.json",
-    "seed": "pnpm run build && prisma db seed"
+    "seed": "pnpm run build && prisma db seed",
+    "make-admin": "node scripts/make-admin.ts"
   },
   "dependencies": {
     "@credy/schemas": "workspace:*",

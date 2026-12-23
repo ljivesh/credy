@@ -1,6 +1,8 @@
 'use client';
 
+import { isAdmin } from '@credy/schemas';
 import {
+  BankIcon,
   BrushIcon,
   Home02Icon,
   type HugeiconsIcon,
@@ -59,6 +61,17 @@ const navGroup2 = [
   },
 ];
 
+// Shown to admins only. The pages are guarded on the server as well
+// (src/app/(dashboard)/admin/layout.tsx).
+const navAdmin = [
+  {
+    title: 'Lenders',
+    url: '/admin/lenders',
+    icon: BankIcon as HugeiconsIcon,
+    items: [],
+  },
+];
+
 const navGroup3 = [
   {
     title: 'Settings',
@@ -108,6 +121,7 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
       </SidebarHeader>
       <SidebarContent>
         <NavMain items={navGroup2} label="Overview" />
+        {isAdmin(sessionUser) && <NavMain items={navAdmin} label="Admin" />}
         <NavMain items={navGroup3} label="Settings" />
       </SidebarContent>
       {/* The footer depends on the client session, so it renders after mount */}

@@ -41,13 +41,15 @@ pnpm dev                  # web on http://localhost:3000, API on http://localhos
 | `pnpm db:migrate` | Create and apply a migration after editing `schema.prisma` |
 | `pnpm db:deploy` | Apply existing migrations (CI, production) |
 | `pnpm db:seed` | Add the three lenders from the brief (skips ones already there) |
+| `pnpm db:make-admin <email>` | Give an existing user the admin role |
 | `pnpm db:generate` | Regenerate the Prisma client and recompile `@credy/db` |
 | `pnpm db:studio` | Open Prisma Studio |
 
 ## Database
 
 `packages/db/prisma/schema.prisma` has six tables: `user`, `session`,
-`account` and `verification` (owned by better-auth), `rate_limit` (backs
+`account` and `verification` (owned by better-auth, with the admin plugin's
+role and ban columns), `rate_limit` (backs
 better-auth's rate limiter) and `lender`. Add your own models to the same
 file and run `pnpm db:migrate`.
 
@@ -108,6 +110,24 @@ the real database.
 Email + password only, configured in `apps/web/src/lib/auth.ts`. There is no
 email verification, password reset, OAuth or captcha. Deleting an account
 requires the current password.
+
+### Roles
+
+Every account is a normal user; an admin is the same account with access to
+the pages under `/admin` on top (lenders today, AI settings later). Roles
+come from better-auth's admin plugin, which adds `user.role` (`user` or
+`admin`), puts it in the session and refuses a role sent at sign-up.
+
+- Make the first admin with `pnpm db:make-admin <email>` after signing up.
+  The role is cached in the session cookie for 5 minutes, so sign out and in
+  again to see the change.
+- `apps/web/src/app/(dashboard)/admin/layout.tsx` checks the role on the
+  server for every admin page: signed-out visitors go to the sign-in popup,
+  normal users get a 404. The sidebar's Admin group is only a convenience.
+- `/admin/lenders` lists the lenders, read-only for now.
+- The plugin also adds ban and impersonation columns and the
+  `/api/auth/admin/*` endpoints (admins only). The app does not use them yet.
+- The NestJS API does not check sessions or roles yet.
 
 ## Pinned packages
 
