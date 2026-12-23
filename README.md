@@ -238,9 +238,17 @@ Conversations are stored per user (`conversations.service.ts`).
   else's conversation is a 404 on every route, including continuing it
   through `POST /chat`.
 - **What is stored:** each question, and each reply as the broker saw it:
-  the text and which tools ran. Tool results are not stored; a follow-up
-  question that needs figures runs the calculator again, so the numbers
-  are never stale.
+  the text and which tools ran.
+- **Tool call records:** every tool call behind a reply is also stored in
+  `chat_message.toolCalls`: the arguments the model sent, the result it
+  was given, whether it succeeded and how long it took, including calls
+  to tools that do not exist. This is for logs and audit; no route
+  returns it yet.
+- **Follow-ups see the last two tool calls:** the latest two successful
+  calls are given back to the model with their results, so it explains
+  from the real figures and not from its own summary. Older ones are
+  left out to keep the context small. For a new what-if the prompt tells
+  it to run the calculator again.
 - **A reply is stored however it ends:** finished, failed half way, or
   stopped. "Try again" does not store the question twice.
 - **Context limit:** the model is given the latest 40 messages.

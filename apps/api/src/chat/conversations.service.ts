@@ -3,7 +3,6 @@ import { PrismaClient } from '@credy/db';
 import {
   CHAT_HISTORY_MAX,
   CONVERSATION_TITLE_MAX,
-  type ChatMessage,
   type ChatRequest,
   type Conversation,
   type ConversationSummary,
@@ -11,13 +10,23 @@ import {
   toolUseSchema,
 } from '@credy/schemas';
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { z } from 'zod';
+import type { LlmMessage } from './llm.js';
+
+/**
+ * How many of the latest successful tool calls are given back to the model
+ * with their results on a follow-up, so it has the real figures in front of
+ * it and not only its own summary of them. Older ones are left out to keep
+ * the context small.
+ */
+export const REPLAYED_TOOL_CALLS = 2;
 
 /** A conversation that is ready for the model to reply to. */
 export interface OpenConversation {
   id: string;
   title: string;
   /** The stored turns, oldest first, ending with the new user message. */
-  history: ChatMessage[];
+  history: LlmMessage[];
 }
 
 // What every query selects to build a summary.
@@ -45,6 +54,85 @@ function toSummary(row: SummaryRow): ConversationSummary {
     scenarioId: row.scenarioId,
     scenarioName: row.scenario?.name ?? null,
   };
+}
+
+/**
+ * The full record of one tool call, kept for logs and audit: what the
+ * model asked for and exactly what it was told. The chat view gets only
+ * the short ToolUse (name and status).
+ */
+const toolCallRecordSchema = z.object({
+  id: z.string(),
+  /** As the model wrote it, so a made-up tool name is recorded too. */
+  name: z.string(),
+  /** Parsed if the model sent valid JSON, otherwise its raw text. */
+  arguments: z.unknown(),
+  /** What the tool answered: its result, or the error the model was given. */
+  result: z.unknown(),
+  ok: z.boolean(),
+  durationMs: z.number(),
+});
+export type ToolCallRecord = z.infer<typeof toolCallRecordSchema>;
+
+/** What `begin` reads of a stored message. */
+interface StoredRow {
+  role: string;
+  content: string;
+  toolCalls: unknown;
+}
+
+/**
+ * Stored messages as the model should see them: the text of each turn,
+ * plus the latest REPLAYED_TOOL_CALLS successful tool calls with their
+ * results, placed just before the reply they led to.
+ */
+export function toModelHistory(rows: StoredRow[]): LlmMessage[] {
+  const parsed = rows.map((row) => ({
+    ...row,
+    // Parsed, not cast: it is a JSON column. Failed calls are not replayed.
+    calls: toolCallRecordSchema
+      .array()
+      .parse(row.toolCalls)
+      .filter((call) => call.ok),
+  }));
+  const replayed = new Set(
+    parsed
+      .flatMap((row) => row.calls)
+      .slice(-REPLAYED_TOOL_CALLS)
+  );
+
+  const history: LlmMessage[] = [];
+  for (const row of parsed) {
+    if (row.role === 'user') {
+      history.push({ role: 'user', content: row.content });
+      continue;
+    }
+    const calls = row.calls.filter((call) => replayed.has(call));
+    if (calls.length > 0) {
+      // The same shape as in the live loop: the request, then each result.
+      history.push({
+        role: 'assistant',
+        content: '',
+        toolCalls: calls.map((call) => ({
+          id: call.id,
+          name: call.name,
+          arguments: JSON.stringify(call.arguments),
+        })),
+      });
+      for (const call of calls) {
+        history.push({
+          role: 'tool',
+          toolCallId: call.id,
+          content: JSON.stringify(call.result),
+        });
+      }
+    }
+    // A reply that was stopped before any text has nothing more to add.
+    if (row.content.trim()) {
+      history.push({ role: 'assistant', content: row.content });
+    }
+  }
+  return history;
 }
 
 /** The first question, cut at a word if it is long. */
@@ -83,7 +171,11 @@ export class ConversationsService {
       where: { id, userId },
       select: {
         ...summaryFields,
-        messages: { orderBy: { position: 'asc' } },
+        // Named columns: the tool call records stay on the server.
+        messages: {
+          orderBy: { position: 'asc' },
+          select: { id: true, role: true, content: true, tools: true },
+        },
       },
     });
     if (!row) throw new NotFoundException('Conversation not found');
@@ -173,13 +265,7 @@ export class ConversationsService {
       },
     });
 
-    const history: ChatMessage[] = stored
-      // A reply that was stopped before any text has nothing for the model.
-      .filter((row) => row.content.trim())
-      .map((row) => ({
-        role: row.role === 'user' ? 'user' : 'assistant',
-        content: row.content,
-      }));
+    const history = toModelHistory(stored);
     if (!isRetry) history.push({ role: 'user', content: message });
 
     return { id: existing.id, title: existing.title, history };
@@ -189,13 +275,22 @@ export class ConversationsService {
   async saveReply(
     conversationId: string,
     content: string,
-    tools: ToolUse[]
+    tools: ToolUse[],
+    toolCalls: ToolCallRecord[]
   ): Promise<void> {
     await this.db.conversation.update({
       where: { id: conversationId },
       data: {
         updatedAt: new Date(),
-        messages: { create: { role: 'assistant', content, tools } },
+        messages: {
+          create: {
+            role: 'assistant',
+            content,
+            tools,
+            // Round-tripped through JSON so Prisma gets plain JSON values.
+            toolCalls: JSON.parse(JSON.stringify(toolCalls)),
+          },
+        },
       },
     });
   }

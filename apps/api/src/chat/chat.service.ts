@@ -5,6 +5,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   ConversationsService,
   type OpenConversation,
+  type ToolCallRecord,
 } from './conversations.service.js';
 import { LLM, type Llm, type LlmMessage, type LlmToolCall } from './llm.js';
 import { buildSystemPrompt } from './system-prompt.js';
@@ -18,6 +19,15 @@ import { ChatTools } from './tools.js';
  * The cap stops a model that keeps calling tools without ever answering.
  */
 export const MAX_ROUNDS = 6;
+
+/** The JSON value of `text`, or `text` itself if it is not JSON. */
+function parsedOrRaw(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
 
 @Injectable()
 export class ChatService {
@@ -50,9 +60,16 @@ export class ChatService {
     // What the broker saw, to store at the end.
     let shown = '';
     const used = new Map<string, ToolUse>();
+    // Every tool call with its arguments and result, for the logs.
+    const record: ToolCallRecord[] = [];
 
     try {
-      for await (const event of this.run(conversation, client, signal)) {
+      for await (const event of this.run(
+        conversation,
+        client,
+        signal,
+        record
+      )) {
         if (event.type === 'delta') shown += event.text;
         if (event.type === 'tool') {
           const { type: _type, ...tool } = event;
@@ -61,24 +78,26 @@ export class ChatService {
         yield event;
       }
     } finally {
-      if (shown.trim() || used.size > 0) {
+      if (shown.trim() || record.length > 0) {
         await this.conversations.saveReply(
           conversation.id,
           shown.trim(),
           // A tool still marked started was cut off with the reply.
           [...used.values()].map((tool) =>
             tool.status === 'started' ? { ...tool, status: 'failed' } : tool
-          )
+          ),
+          record
         );
       }
     }
   }
 
-  /** The loop itself, without the storing. */
+  /** The loop itself, without the storing. Adds each tool call to `record`. */
   private async *run(
     { history }: OpenConversation,
     client: ClientInputs | undefined,
-    signal: AbortSignal
+    signal: AbortSignal,
+    record: ToolCallRecord[]
   ): AsyncGenerator<ChatEvent> {
     if (!this.llm) throw new Error('No language model is configured');
 
@@ -121,7 +140,16 @@ export class ChatService {
           yield { type: 'tool', id: call.id, name: known, status: 'started' };
         }
 
+        const startedAt = performance.now();
         const outcome = await this.tools.run(call.name, call.arguments);
+        record.push({
+          id: call.id,
+          name: call.name,
+          arguments: parsedOrRaw(call.arguments),
+          result: parsedOrRaw(outcome.content),
+          ok: outcome.ok,
+          durationMs: Math.round(performance.now() - startedAt),
+        });
         conversation.push({
           role: 'tool',
           toolCallId: call.id,

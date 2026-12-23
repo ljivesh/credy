@@ -174,6 +174,10 @@ model ChatMessage {
   // For assistant messages: which tools ran, shaped like toolUseSchema[] in
   // @credy/schemas. Only what the chips need; tool results are not stored.
   tools          Json         @default("[]")
+  // For assistant messages: the full record of every tool call behind the
+  // reply (arguments, result, duration), shaped like ToolCallRecord[] in
+  // the API's chat module. For logs and audit; never sent to the chat view.
+  toolCalls      Json         @default("[]")
   // The order messages were stored in. A counter, not createdAt: a question
   // and its reply can be stored within the same millisecond.
   position       Int          @default(autoincrement())

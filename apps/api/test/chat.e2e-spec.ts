@@ -398,6 +398,112 @@ describe('POST /chat (e2e)', () => {
       ]);
     });
 
+    it('keeps the full record of each tool call, on the server only', async () => {
+      llm.turns = [
+        [
+          call('call_1', 'calculate_borrowing_power', couple),
+          call('call_2', 'delete_all_lenders', '{"sure": '),
+        ],
+        [text('Lender A lends $935,000.')],
+      ];
+      const { id } = await ask(hello);
+
+      const reply = await app.get(PrismaClient).chatMessage.findFirstOrThrow({
+        where: { conversationId: id, role: 'assistant' },
+      });
+      const [calculator, madeUp] = reply.toolCalls as {
+        result: { results: { lenderName: string; maxBorrowing: number }[] };
+      }[];
+
+      expect(calculator).toMatchObject({
+        id: 'call_1',
+        name: 'calculate_borrowing_power',
+        arguments: couple,
+        ok: true,
+        durationMs: expect.any(Number),
+      });
+      expect(
+        calculator?.result.results.find((r) => r.lenderName === 'Lender A')
+          ?.maxBorrowing
+      ).toBe(935000);
+      // A made-up tool and broken arguments are recorded as they came.
+      expect(madeUp).toMatchObject({
+        id: 'call_2',
+        name: 'delete_all_lenders',
+        arguments: '{"sure": ',
+        ok: false,
+        result: { error: 'There is no tool called "delete_all_lenders".' },
+      });
+
+      // The chat view gets the chip, not the record.
+      const res = await get(`/conversations/${id}`).expect(200);
+      expect(res.body.messages[1].tools).toEqual([
+        { id: 'call_1', name: 'calculate_borrowing_power', status: 'finished' },
+      ]);
+      expect(res.body.messages[1]).not.toHaveProperty('toolCalls');
+      expect(res.text).not.toContain('delete_all_lenders');
+    });
+
+    it('gives the model the last two tool calls and their results on a follow-up', async () => {
+      const whatIf = { ...couple, creditCardLimits: 0 };
+      llm.turns = [
+        [
+          call('rules', 'get_lender_rules', {}),
+          call('now', 'calculate_borrowing_power', couple),
+          call('what_if', 'calculate_borrowing_power', whatIf),
+        ],
+        [text('Closing the card helps Lender B.')],
+        [text('Because its card rate is 3.8%.')],
+      ];
+      const { id } = await ask(hello);
+
+      await ask({ conversationId: id, message: 'Why Lender B?' });
+
+      const seen = llm.seen[2]?.messages ?? [];
+      expect(seen.map((message) => message.role)).toEqual([
+        'user',
+        'assistant', // its request for the two calls
+        'tool',
+        'tool',
+        'assistant', // its answer
+        'user',
+      ]);
+      // The oldest of the three calls is left out. Arguments are compared
+      // parsed: the database does not keep the order of JSON keys.
+      const request = seen[1];
+      if (request?.role !== 'assistant') throw new Error('Not a request');
+      expect(request.content).toBe('');
+      expect(
+        request.toolCalls?.map((used) => ({
+          ...used,
+          arguments: JSON.parse(used.arguments),
+        }))
+      ).toEqual([
+        { id: 'now', name: 'calculate_borrowing_power', arguments: couple },
+        { id: 'what_if', name: 'calculate_borrowing_power', arguments: whatIf },
+      ]);
+      const result = JSON.parse((seen[2] as { content: string }).content);
+      expect(result.inputsUsed).toEqual(couple);
+      expect(seen[3]).toMatchObject({ role: 'tool', toolCallId: 'what_if' });
+    });
+
+    it('does not replay a failed tool call', async () => {
+      llm.turns = [
+        [call('bad', 'calculate_borrowing_power', { ...couple, netMonthlyIncome: -5 })],
+        [text('The income cannot be negative.')],
+        [text('Send a positive income.')],
+      ];
+      const { id } = await ask(hello);
+
+      await ask({ conversationId: id, message: 'What now?' });
+
+      expect(llm.seen[2]?.messages.map((message) => message.role)).toEqual([
+        'user',
+        'assistant',
+        'user',
+      ]);
+    });
+
     it('continues a conversation with the stored turns, not the browser’s', async () => {
       llm.turns = [[text('Debt over income.')], [text('A safety margin.')]];
       const { id } = await ask(hello);
