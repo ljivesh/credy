@@ -100,6 +100,37 @@ The tests hit the real database:
 - `src/prisma/prisma.module.ts` makes `PrismaClient` injectable in any module.
 - CORS allows `NEXT_PUBLIC_APP_URL`. Requests are not authenticated yet.
 
+### Calculator
+
+`apps/api/src/calculator/` holds the borrowing power maths (section 3 of the
+brief). Nothing in the web app calculates.
+
+- `calculator.ts`: pure functions with no database or NestJS in them.
+  `calculateForLender(inputs, lender)` returns one lender's result with the
+  working behind it; `compareLenders(inputs, lenders)` ranks all of them.
+- `calculator.service.ts`: loads the lenders from the database and calls
+  `compareLenders`. `CalculatorModule` exports it for the REST endpoint and
+  the AI assistant's tool, so both use the same code.
+- The result shape (`lenderResultSchema`, `borrowingPowerSchema`) is in
+  `@credy/schemas`, shared with the web app.
+- `calculator.spec.ts` has the brief's nine reference rows plus edge cases
+  (zero and negative surplus, DTI already exceeded, rounding down to
+  $1,000, 1 to 40 year terms, very large amounts, a 0% rate).
+
+Assumptions where the brief is silent:
+
+- A DTI limit below $0 (existing debts already over the cap) is reported as
+  $0, and DTI is named as the limit applied.
+- When the two limits are equal, servicing is named as the limit applied,
+  matching the brief's $0 cases.
+- "The lender that offers the most" can be a tie (case 2: A and C both offer
+  $935,000). All tied lenders are marked best; the one with the lower
+  repayment is listed first. Nobody is best when every lender offers $0.
+- Amounts are JavaScript numbers, rounded to the cent only in the output,
+  never between steps.
+
+There is no HTTP endpoint for the calculator yet.
+
 Tests: `*.spec.ts` are unit tests, `test/*.e2e-spec.ts` boot the app against
 the real database.
 

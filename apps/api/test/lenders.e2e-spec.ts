@@ -1,4 +1,4 @@
-import { createPrismaClient, SEED_LENDERS, seedLenders } from '@credy/db';
+import { PrismaClient, SEED_LENDERS, seedLenders } from '@credy/db';
 import { lenderSchema } from '@credy/schemas';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -11,14 +11,11 @@ describe('lenders (e2e)', () => {
   let app: INestApplication<App>;
 
   beforeAll(async () => {
-    // Make sure the three seed lenders exist.
-    const db = createPrismaClient(process.env.DATABASE_URL ?? '');
-    await seedLenders(db);
-    await db.$disconnect();
-
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
+    // Make sure the three seed lenders exist.
+    await seedLenders(moduleRef.get(PrismaClient));
     app = moduleRef.createNestApplication();
     await app.init();
   });

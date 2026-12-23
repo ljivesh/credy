@@ -1,3 +1,4 @@
 export * from './client-inputs.js';
 export * from './lender.js';
 export * from './user.js';
+export * from './borrowing-power.js';
