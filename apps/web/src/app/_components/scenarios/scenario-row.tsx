@@ -1,7 +1,7 @@
 'use client';
 
 import type { Scenario } from '@credy/schemas';
-import { ChevronRight, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { Badge } from '@/app/_components/ui/badge';
 import { Button } from '@/app/_components/ui/button';
 import {
@@ -102,11 +102,6 @@ export function ScenarioRow({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-
-      <ChevronRight
-        aria-hidden
-        className="hidden size-4 shrink-0 text-muted-foreground sm:block"
-      />
     </li>
   );
 }
