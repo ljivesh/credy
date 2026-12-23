@@ -1,3 +1,4 @@
+import { newId } from '@credy/db';
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { nextCookies } from 'better-auth/next-js';
@@ -16,6 +17,13 @@ export const auth = betterAuth({
   database: prismaAdapter(db, {
     provider: 'postgresql',
   }),
+
+  advanced: {
+    database: {
+      // Same id format as the rest of the database (nanoid).
+      generateId: () => newId(),
+    },
+  },
 
   emailAndPassword: {
     enabled: true,

@@ -1,6 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
-import { createPrismaClient } from '../src/index';
+import { createPrismaClient, newId } from '../src/index';
 
 // Integration tests: they need the database from docker-compose.yml with
 // migrations applied (`pnpm db:up && pnpm db:migrate`).
@@ -11,7 +10,7 @@ const db = createPrismaClient(databaseUrl);
 const createdUserIds: string[] = [];
 
 function newUser() {
-  const id = randomUUID();
+  const id = newId();
   createdUserIds.push(id);
   return { id, name: 'Test User', email: `db-test-${id}@example.com` };
 }
@@ -29,6 +28,14 @@ describe('user', () => {
     expect(user.image).toBeNull();
     expect(user.createdAt).toBeInstanceOf(Date);
     expect(user.updatedAt).toBeInstanceOf(Date);
+  });
+
+  it('fills in a nanoid when no id is given', async () => {
+    const { id: _id, ...data } = newUser();
+    const user = await db.user.create({ data });
+    createdUserIds.push(user.id);
+
+    expect(user.id).toMatch(/^[A-Za-z0-9_-]{21}$/);
   });
 
   it('reads and updates a user', async () => {
@@ -52,7 +59,7 @@ describe('user', () => {
     await db.user.create({ data });
 
     await expect(
-      db.user.create({ data: { ...data, id: randomUUID() } })
+      db.user.create({ data: { ...data, id: newId() } })
     ).rejects.toMatchObject({ code: 'P2002' });
   });
 });
@@ -65,14 +72,14 @@ describe('relations', () => {
         ...data,
         sessions: {
           create: {
-            id: randomUUID(),
-            token: randomUUID(),
+            id: newId(),
+            token: newId(),
             expiresAt: new Date(Date.now() + 60_000),
           },
         },
         accounts: {
           create: {
-            id: randomUUID(),
+            id: newId(),
             accountId: data.id,
             providerId: 'credential',
             password: 'hashed',
@@ -91,8 +98,8 @@ describe('relations', () => {
     await expect(
       db.session.create({
         data: {
-          id: randomUUID(),
-          token: randomUUID(),
+          id: newId(),
+          token: newId(),
           expiresAt: new Date(),
           userId: 'missing-user',
         },
@@ -103,11 +110,11 @@ describe('relations', () => {
 
 describe('rate_limit', () => {
   it('stores lastRequest as a bigint', async () => {
-    const key = `test-${randomUUID()}`;
+    const key = `test-${newId()}`;
     const now = BigInt(Date.now());
 
     const row = await db.rateLimit.create({
-      data: { id: randomUUID(), key, count: 1, lastRequest: now },
+      data: { id: newId(), key, count: 1, lastRequest: now },
     });
     await db.rateLimit.delete({ where: { key } });
 

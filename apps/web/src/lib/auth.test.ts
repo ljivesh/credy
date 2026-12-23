@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { newId } from '@credy/db';
 import { afterAll, describe, expect, it } from 'vitest';
 import { db } from '@/server/db';
 import { auth } from './auth';
@@ -7,7 +7,7 @@ import { auth } from './auth';
 // database (`pnpm db:up && pnpm db:migrate`), so they cover the Prisma adapter
 // and the schema together.
 const BASE = `${process.env.BETTER_AUTH_URL}/api/auth`;
-const email = `auth-test-${randomUUID()}@example.com`;
+const email = `auth-test-${newId().toLowerCase()}@example.com`;
 const password = 'Sup3r-secret!';
 
 function post(path: string, body: unknown, cookie?: string) {
@@ -63,6 +63,12 @@ describe('email + password auth', () => {
     expect(user?.accounts[0].providerId).toBe('credential');
     expect(user?.accounts[0].password).not.toBe(password);
     expect(user?.sessions).toHaveLength(1);
+
+    // Every row better-auth creates gets a nanoid, not its own id format.
+    const nanoid = /^[A-Za-z0-9_-]{21}$/;
+    expect(user?.id).toMatch(nanoid);
+    expect(user?.accounts[0].id).toMatch(nanoid);
+    expect(user?.sessions[0].id).toMatch(nanoid);
   });
 
   it('rejects a second sign-up with the same email', async () => {

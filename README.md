@@ -48,6 +48,12 @@ pnpm dev                  # web on http://localhost:3000, API on http://localhos
 better-auth's rate limiter). Add your own models to the same file and run
 `pnpm db:migrate`.
 
+Every primary key is a [nanoid](https://github.com/ai/nanoid) (21 URL-safe
+characters). Give new models `id String @id @default(nanoid())` and Prisma
+fills the id in. better-auth creates its rows with the same format through
+`newId()` from `@credy/db`; use that helper anywhere else an id is needed
+before the insert.
+
 The tests hit the real database:
 
 - `packages/db/test/db.test.ts`: Prisma CRUD, unique and foreign-key

@@ -14,7 +14,7 @@ datasource db {
 // @@map names if you rename a model.
 
 model User {
-  id            String    @id
+  id            String    @id @default(nanoid())
   name          String
   email         String    @unique
   emailVerified Boolean   @default(false)
@@ -28,7 +28,7 @@ model User {
 }
 
 model Session {
-  id        String   @id
+  id        String   @id @default(nanoid())
   token     String   @unique
   expiresAt DateTime
   ipAddress String?
@@ -43,7 +43,7 @@ model Session {
 }
 
 model Account {
-  id                    String    @id
+  id                    String    @id @default(nanoid())
   accountId             String
   providerId            String
   userId                String
@@ -63,7 +63,7 @@ model Account {
 }
 
 model Verification {
-  id         String   @id
+  id         String   @id @default(nanoid())
   identifier String
   value      String
   expiresAt  DateTime
@@ -76,7 +76,7 @@ model Verification {
 
 // Backs better-auth's database rate limiter.
 model RateLimit {
-  id          String @id
+  id          String @id @default(nanoid())
   key         String @unique
   count       Int
   lastRequest BigInt
