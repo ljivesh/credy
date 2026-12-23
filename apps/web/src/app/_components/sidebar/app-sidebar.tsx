@@ -1,0 +1,142 @@
+'use client';
+
+import { NavMain } from '@/app/_components/sidebar/nav-main';
+import { NavUser } from '@/app/_components/sidebar/nav-user';
+import { UtilityBtns } from '@/app/_components/sidebar/utility-btns';
+import ThemedImage from '@/app/_components/ui/ThemedImage';
+import BlurFade from '@/app/_components/ui/blur-fade';
+import { Separator } from '@/app/_components/ui/separator';
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarHeader,
+  SidebarRail,
+  useSidebar,
+} from '@/app/_components/ui/sidebar';
+import {
+  LOGO_DARK,
+  LOGO_DARK_SQUARE,
+  LOGO_LIGHT,
+  LOGO_LIGHT_SQUARE,
+} from '@/config/constants';
+import { useClientSession } from '@/hooks/use-auth-session';
+import { isValidUrl, titleCase } from '@/lib/utils';
+import {
+  BrushIcon,
+  Home02Icon,
+  type HugeiconsIcon,
+  Settings02Icon,
+  TestTube01Icon,
+} from 'hugeicons-react';
+import type React from 'react';
+import { useEffect, useState } from 'react';
+
+// Navigation data
+const navGroup2 = [
+  {
+    title: 'Dashboard',
+    url: '/dashboard',
+    icon: Home02Icon as HugeiconsIcon,
+    isActive: true,
+    items: [],
+  },
+  {
+    title: 'Research',
+    url: '/research',
+    icon: TestTube01Icon as HugeiconsIcon,
+    items: [
+      {
+        title: 'Find Story',
+        url: '/research/story',
+      },
+      {
+        title: 'Moodboard',
+        url: '/research/moodboard',
+        count: 3,
+      },
+    ],
+  },
+  {
+    title: 'Customers',
+    url: '/write',
+    icon: BrushIcon as HugeiconsIcon,
+    items: [],
+  },
+];
+
+const navGroup3 = [
+  {
+    title: 'Settings',
+    url: '/settings',
+    icon: Settings02Icon as HugeiconsIcon,
+    items: [],
+  },
+];
+
+export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
+  const { open, isMobile } = useSidebar();
+  const { user: sessionUser } = useClientSession();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const userProfile = sessionUser
+    ? {
+        name: titleCase(sessionUser.name) || 'John Doe',
+        email: sessionUser.email || 'john.doe@example.com',
+        avatar:
+          sessionUser.image && isValidUrl(sessionUser.image)
+            ? sessionUser.image
+            : `https://ui-avatars.com/api/?name=${
+                titleCase(sessionUser.name) ?? 'John Doe'
+              }`,
+      }
+    : null;
+
+  return (
+    <Sidebar collapsible="icon" variant="floating" {...props}>
+      <SidebarHeader className="mt-3 p-2">
+        <div className="mx-auto flex items-center justify-between">
+          {isMobile || open ? (
+            <ThemedImage
+              lightSrc={LOGO_LIGHT}
+              darkSrc={LOGO_DARK}
+              alt="Logo"
+              height={40}
+              className="ml-2 h-5 sm:h-6 md:h-8"
+            />
+          ) : (
+            <ThemedImage
+              lightSrc={LOGO_LIGHT_SQUARE}
+              darkSrc={LOGO_DARK_SQUARE}
+              alt="Logo"
+              width={48}
+              height={48}
+              className="mb-4 w-12"
+            />
+          )}
+        </div>
+        {mounted && <Separator className="my-2" />}
+      </SidebarHeader>
+      <SidebarContent>
+        <NavMain items={navGroup2} label="Overview" />
+        <NavMain items={navGroup3} label="Settings" />
+      </SidebarContent>
+      {/* The footer depends on the client session, so it renders after mount */}
+      {mounted && (
+        <SidebarFooter className="flex flex-col gap-2">
+          {userProfile && (
+            <BlurFade>
+              <UtilityBtns className="mb-4 flex-wrap justify-center px-1" />
+              <NavUser user={userProfile} />
+            </BlurFade>
+          )}
+        </SidebarFooter>
+      )}
+      <SidebarRail />
+    </Sidebar>
+  );
+}

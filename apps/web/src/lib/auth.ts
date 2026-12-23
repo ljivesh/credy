@@ -1,0 +1,55 @@
+import { env } from '@/env';
+import { db } from '@/server/db';
+import { betterAuth } from 'better-auth';
+import { prismaAdapter } from 'better-auth/adapters/prisma';
+import { nextCookies } from 'better-auth/next-js';
+
+/**
+ * Authentication, using better-auth.
+ *
+ * - Users, sessions and accounts are stored in PostgreSQL through Prisma
+ *   (schema in packages/db/prisma/schema.prisma)
+ * - Email + password sign-in only
+ * - Requests to /api/auth are rate limited, with counters kept in the database
+ */
+export const auth = betterAuth({
+  database: prismaAdapter(db, {
+    provider: 'postgresql',
+  }),
+
+  emailAndPassword: {
+    enabled: true,
+  },
+
+  user: {
+    deleteUser: {
+      // The client must send the current password with the delete request.
+      enabled: true,
+    },
+  },
+
+  trustedOrigins: [env.BETTER_AUTH_URL],
+
+  // nextCookies must stay last: it lets server actions set auth cookies.
+  plugins: [nextCookies()],
+
+  session: {
+    expiresIn: 60 * 60 * 24 * 7, // 7 days
+    updateAge: 60 * 60 * 24, // refresh the expiry once a day
+    cookieCache: {
+      enabled: true,
+      maxAge: 5 * 60,
+    },
+  },
+
+  rateLimit: {
+    enabled: true,
+    window: Number(env.RATE_LIMIT_TIME_WINDOW),
+    max: Number(env.RATE_LIMIT_MAX_REQUESTS),
+    storage: 'database',
+    modelName: 'rateLimit',
+  },
+
+  baseURL: env.BETTER_AUTH_URL,
+  secret: env.BETTER_AUTH_SECRET,
+});

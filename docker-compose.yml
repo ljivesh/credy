@@ -1,0 +1,21 @@
+# Local development database. Start with `pnpm db:up`.
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: credy-db
+    environment:
+      POSTGRES_USER: credy
+      POSTGRES_PASSWORD: credy
+      POSTGRES_DB: credy
+    ports:
+      - '127.0.0.1:5440:5432'
+    volumes:
+      - credy-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U credy -d credy']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  credy-db-data:

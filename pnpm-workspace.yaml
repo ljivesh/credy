@@ -1,0 +1,11 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Packages allowed to run install scripts (they download native binaries).
+onlyBuiltDependencies:
+  - '@biomejs/biome'
+  - '@prisma/engines'
+  - esbuild
+  - prisma
+  - sharp
