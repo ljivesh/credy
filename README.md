@@ -108,19 +108,31 @@ the real database.
 
 ## Calculator page
 
-`/calculator` has the client details form (section 1 of the brief).
+`/calculator` collects the client details (section 1 of the brief) as a
+4-step guided flow instead of one long form: Applicants, Income, Expenses,
+then Loan with a review of every answer. Ten inputs in four topical steps
+keeps each screen short without costing a broker ten clicks.
 
-- **Form:** shadcn/ui form components on react-hook-form, validated with
+- **One form:** a single react-hook-form instance validated with
   `clientInputsSchema` from `@credy/schemas`, the same schema the API will
-  use. Fields are checked as they are typed; submit shows every error.
-  Code in `apps/web/src/app/_components/calculator/`.
-- **State:** Zustand (`src/lib/store/scenario-store.ts`) holds the last
-  submitted, validated inputs, in memory only. The results and chat panels
-  will read from it.
+  use. "Next" checks only the current step's fields (`form.trigger`);
+  Calculate checks everything and jumps to the first step with an error.
+- **Inputs:** choice cards for single/couple, a − / + counter for
+  dependants, money boxes that show `12,800` while the form holds `12800`
+  (`src/lib/money.ts`, unit tested), and a slider with presets for the term.
+- **Snapshot panel:** the answers so far, updating as you type. Sticky
+  beside the form on wide screens, a collapsed bar under it on phones.
+- **Keyboard:** each step focuses its first control and Enter moves on.
+  Motion is turned off for people who ask their system for reduced motion.
+- **State:** Zustand (`src/lib/store/scenario-store.ts`) holds the draft,
+  the current step and the last submitted inputs, in memory only, so
+  leaving the page and coming back resumes where you were.
 - **Server data:** TanStack Query loads the lender list from `GET /lenders`
   (`src/hooks/use-lenders.ts`, fetch wrapper in `src/lib/api.ts`). The
   browser calls the API at `NEXT_PUBLIC_API_URL`.
-- Submitting only stores the inputs and shows a confirmation for now; there
+- Code is in `apps/web/src/app/_components/calculator/`; the steps and
+  their fields are listed in `steps.ts`.
+- Calculate only stores the inputs and shows a confirmation for now; there
   is no calculator endpoint yet.
 
 ## Auth

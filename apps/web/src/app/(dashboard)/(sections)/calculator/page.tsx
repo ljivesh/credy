@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
-import { ClientDetailsForm } from '@/app/_components/calculator/client-details-form';
 import { LenderList } from '@/app/_components/calculator/lender-list';
 import { SubmittedSummary } from '@/app/_components/calculator/submitted-summary';
+import { Wizard } from '@/app/_components/calculator/wizard';
 
 export const metadata: Metadata = { title: 'Calculator' };
 
 export default function CalculatorPage() {
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6">
       <div className="space-y-2">
         <h1 className="font-semibold text-2xl">Borrowing power</h1>
         <p className="text-muted-foreground text-sm">
@@ -15,7 +15,7 @@ export default function CalculatorPage() {
         </p>
         <LenderList />
       </div>
-      <ClientDetailsForm />
+      <Wizard />
       <SubmittedSummary />
     </div>
   );
