@@ -218,7 +218,8 @@ keeps each screen short without costing a broker ten clicks.
   the next Calculate replaces it.
 - **Saving:** "Save" on the results asks for a name and stores the
   scenario. `/scenarios` lists them as full-width rows (name, household,
-  best offer, date). A row opens the scenario; its menu has Rename and
+  best offer), newest first. There is no date column; a row whose result
+  is out of date says since when. A row opens the scenario; its menu has Rename and
   Delete. Search by name appears from six scenarios up. Rows, not cards
   or a table: every scenario has the same few fields and the task is
   finding a known client, and rows also stack cleanly on a phone. An opened

@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@/app/_components/ui/dropdown-menu';
 import { describeHousehold } from '@/lib/client-summary';
-import { formatWhen } from '@/lib/dates';
+import { formatDay } from '@/lib/dates';
 import { formatAud } from '@/lib/money';
 
 interface ScenarioRowProps {
@@ -21,7 +21,11 @@ interface ScenarioRowProps {
   onDelete: () => void;
 }
 
-/** One saved scenario as a row: who, the best offer, when, and actions. */
+/**
+ * One saved scenario as a row: who, the best offer, and actions. No date
+ * column: the list is already newest first, and the date only matters when
+ * the result is out of date, where the tag gives it.
+ */
 export function ScenarioRow({
   scenario,
   onOpen,
@@ -31,8 +35,6 @@ export function ScenarioRow({
   const { inputs, result } = scenario;
   const top = result.results[0];
   const canBorrow = top !== undefined && top.maxBorrowing > 0;
-  // When the result shown was calculated, which is also the list's order.
-  const when = formatWhen(scenario.calculatedAt);
 
   return (
     <li className="relative flex items-center gap-3 px-4 py-3 transition-colors focus-within:bg-accent/40 hover:bg-accent/40 sm:gap-6 sm:px-5">
@@ -55,19 +57,16 @@ export function ScenarioRow({
               variant="outline"
               className="shrink-0 border-amber-500/50 font-normal"
             >
-              Lender rules changed
+              Rules changed since {formatDay(scenario.calculatedAt)}
             </Badge>
           )}
         </div>
         <p className="truncate text-muted-foreground text-sm">
           {describeHousehold(inputs)} · {inputs.loanTermYears} yrs
-          {/* On phones the date moves here; its own column is hidden. */}
-          <span className="md:hidden"> · {when}</span>
         </p>
       </div>
 
-      {/* Fixed widths on this column and the next, so the amounts and
-          dates line up down the list whatever each row says. */}
+      {/* A fixed width, so the amounts line up down the list. */}
       <div className="w-36 shrink-0 space-y-0.5 text-right">
         <p className="font-semibold tabular-nums">
           {formatAud(top?.maxBorrowing ?? 0)}
@@ -78,10 +77,6 @@ export function ScenarioRow({
             : 'No lender will lend'}
         </p>
       </div>
-
-      <p className="hidden w-40 shrink-0 whitespace-nowrap text-right text-muted-foreground text-sm md:block">
-        {when}
-      </p>
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
