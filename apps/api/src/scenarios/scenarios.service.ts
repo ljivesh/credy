@@ -63,6 +63,16 @@ export class ScenariosService {
     return toScenario(row, await this.lenderStamps());
   }
 
+  /** Changes only the name. The stored result and its date stay as saved. */
+  async rename(userId: string, id: string, name: string): Promise<Scenario> {
+    await this.findOwned(userId, id);
+    const row = await this.db.scenario.update({
+      where: { id },
+      data: { name },
+    });
+    return toScenario(row, await this.lenderStamps());
+  }
+
   /** Works the result out again with today's lender rules. */
   async recalculate(userId: string, id: string): Promise<Scenario> {
     const existing = await this.findOwned(userId, id);

@@ -18,6 +18,9 @@ export const saveScenarioSchema = z.object({
   inputs: clientInputsSchema,
 });
 
+/** What the browser sends to rename a scenario. Nothing else changes. */
+export const renameScenarioSchema = saveScenarioSchema.pick({ name: true });
+
 /** A saved scenario, as the API returns it. Dates are ISO strings. */
 export const scenarioSchema = z.object({
   id: z.string(),
@@ -36,4 +39,5 @@ export const scenarioSchema = z.object({
 });
 
 export type SaveScenario = z.infer<typeof saveScenarioSchema>;
+export type RenameScenario = z.infer<typeof renameScenarioSchema>;
 export type Scenario = z.infer<typeof scenarioSchema>;

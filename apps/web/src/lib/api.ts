@@ -97,6 +97,18 @@ export async function updateScenario(
   return scenarioSchema.parse(saved);
 }
 
+/** Renames a saved scenario. Its inputs and stored result are untouched. */
+export async function renameScenario(
+  id: string,
+  name: string
+): Promise<Scenario> {
+  const saved = await apiFetch(`/scenarios/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ name }),
+  });
+  return scenarioSchema.parse(saved);
+}
+
 /** Works a saved scenario out again with the current lender rules. */
 export async function recalculateScenario(id: string): Promise<Scenario> {
   const saved = await apiFetch(

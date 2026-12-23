@@ -58,6 +58,11 @@ describe('scenarios (e2e)', () => {
         .post(path)
         .set('Cookie', user.cookie)
         .send(body),
+    patch: (path: string, body: object) =>
+      request(app.getHttpServer())
+        .patch(path)
+        .set('Cookie', user.cookie)
+        .send(body),
     put: (path: string, body: object) =>
       request(app.getHttpServer())
         .put(path)
@@ -155,6 +160,7 @@ describe('scenarios (e2e)', () => {
 
     await as(bob).get(path).expect(404);
     await as(bob).put(path, { name: 'Mine now', inputs: couple }).expect(404);
+    await as(bob).patch(path, { name: 'Mine now' }).expect(404);
     await as(bob).post(`${path}/recalculate`).expect(404);
     await as(bob).delete(path).expect(404);
 
@@ -206,6 +212,32 @@ describe('scenarios (e2e)', () => {
     expect(fresh.name).toBe('Old result');
     expect(fresh.inputs).toEqual(couple);
     expect(lenderA(fresh)?.maxBorrowing).toBe(935000);
+  });
+
+  it('renames without recalculating the stored result', async () => {
+    const saved = await save(alice, 'Old name');
+    const path = `/scenarios/${saved.id}`;
+
+    // An old result that today's rules would not give.
+    const stale = structuredClone(saved.result);
+    stale.results[0].maxBorrowing = 1000;
+    const calculatedAt = new Date('2000-01-01');
+    await db.scenario.update({
+      where: { id: saved.id },
+      data: { calculatedAt, result: stale },
+    });
+
+    const res = await as(alice)
+      .patch(path, { name: '  New name  ' })
+      .expect(200);
+    const renamed = scenarioSchema.parse(res.body);
+
+    expect(renamed.name).toBe('New name');
+    expect(renamed.result.results[0].maxBorrowing).toBe(1000);
+    expect(renamed.calculatedAt).toBe(calculatedAt.toISOString());
+    expect(renamed.lendersChanged).toBe(true);
+
+    await as(alice).patch(path, { name: ' ' }).expect(400);
   });
 
   it('deletes a scenario', async () => {

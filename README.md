@@ -163,6 +163,7 @@ the time. `apps/api/src/scenarios/`, table `scenario`.
 | `GET /scenarios/:id` | One scenario |
 | `POST /scenarios` | Save `{ name, inputs }`; the API calculates the result |
 | `PUT /scenarios/:id` | Replace name and inputs; recalculates |
+| `PATCH /scenarios/:id` | Rename only; the stored result is untouched |
 | `POST /scenarios/:id/recalculate` | Recalculate with the current lender rules |
 | `DELETE /scenarios/:id` | Delete (204) |
 
@@ -216,8 +217,11 @@ keeps each screen short without costing a broker ten clicks.
   review step with the answers kept; the old result stays stored until
   the next Calculate replaces it.
 - **Saving:** "Save" on the results asks for a name and stores the
-  scenario. `/scenarios` shows them as cards (client, best lender, every
-  lender's amount); clicking a card opens it, and each has Delete. An opened
+  scenario. `/scenarios` lists them as full-width rows (name, household,
+  best offer, date). A row opens the scenario; its menu has Rename and
+  Delete. Search by name appears from six scenarios up. Rows, not cards
+  or a table: every scenario has the same few fields and the task is
+  finding a known client, and rows also stack cleanly on a phone. An opened
   scenario shows its saved result; after editing and recalculating, the
   button becomes "Save changes". If lender rules changed since the result
   was saved, a notice offers "Recalculate".

@@ -1,4 +1,6 @@
 import {
+  type RenameScenario,
+  renameScenarioSchema,
   type SaveScenario,
   type Scenario,
   saveScenarioSchema,
@@ -10,6 +12,7 @@ import {
   Get,
   HttpCode,
   Param,
+  Patch,
   Post,
   Put,
 } from '@nestjs/common';
@@ -20,6 +23,7 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { ScenariosService } from './scenarios.service.js';
 
 const saveBody = new ZodValidationPipe(saveScenarioSchema);
+const renameBody = new ZodValidationPipe(renameScenarioSchema);
 
 /** The signed-in user's saved scenarios. Nobody sees anyone else's. */
 @Controller('scenarios')
@@ -54,6 +58,16 @@ export class ScenariosController {
     @Body(saveBody) body: SaveScenario
   ): Promise<Scenario> {
     return this.scenarios.update(user.id, id, body);
+  }
+
+  /** Renames a scenario without touching its inputs or stored result. */
+  @Patch(':id')
+  rename(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body(renameBody) body: RenameScenario
+  ): Promise<Scenario> {
+    return this.scenarios.rename(user.id, id, body.name);
   }
 
   /** Works the saved result out again with the current lender rules. */

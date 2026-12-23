@@ -48,6 +48,8 @@ interface ScenarioState {
   markSaved: (scenario: Scenario) => void;
   /** Loads a saved scenario and shows its stored result. */
   openScenario: (scenario: Scenario, lastStep: number) => void;
+  /** After renaming a scenario: if it is the open one, show the new name. */
+  renameOpenScenario: (id: string, name: string) => void;
   /** After deleting a scenario: if it is the open one, it is unsaved again. */
   forgetScenario: (id: string) => void;
   /** Back to the form, on the given step, keeping every answer. */
@@ -95,6 +97,10 @@ export const useScenarioStore = create<ScenarioState>()((set) => ({
       furthestStep: lastStep,
       view: 'results',
     }),
+  renameOpenScenario: (id, name) =>
+    set((state) =>
+      state.scenario?.id === id ? { scenario: { id, name } } : {}
+    ),
   forgetScenario: (id) =>
     set((state) =>
       state.scenario?.id === id

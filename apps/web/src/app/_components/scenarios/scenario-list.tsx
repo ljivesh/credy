@@ -2,8 +2,7 @@
 
 import type { Scenario } from '@credy/schemas';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
-import Link from 'next/link';
+import { Loader2, Plus, Search } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -17,18 +16,26 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/app/_components/ui/dialog';
+import { Input } from '@/app/_components/ui/input';
 import { Skeleton } from '@/app/_components/ui/skeleton';
 import { deleteScenario, fetchScenarios } from '@/lib/api';
 import { useScenarioStore } from '@/lib/store/scenario-store';
-import { ScenarioCard } from './scenario-card';
+import { RenameScenarioDialog } from './rename-scenario-dialog';
+import { ScenarioRow } from './scenario-row';
 
-/** The signed-in user's saved scenarios as cards, with Open and Delete. */
+/** Search only earns its space once the list is too long to take in at once. */
+const SEARCH_FROM = 6;
+
+/** The Scenarios page: heading, search, and the saved scenarios as rows. */
 export function ScenarioList() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const openScenario = useScenarioStore((state) => state.openScenario);
   const forgetScenario = useScenarioStore((state) => state.forgetScenario);
-  // The scenario waiting for a yes or no in the delete dialog.
+  const clear = useScenarioStore((state) => state.clear);
+  const [query, setQuery] = useState('');
+  // The scenario each dialog is about; null while that dialog is closed.
+  const [toRename, setToRename] = useState<Scenario | null>(null);
   const [toDelete, setToDelete] = useState<Scenario | null>(null);
 
   const scenarios = useQuery({
@@ -52,65 +59,141 @@ export function ScenarioList() {
     router.push('/calculator');
   }
 
-  if (scenarios.isPending) {
-    return (
-      <div
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-        aria-busy="true"
-      >
-        <span className="sr-only">Loading scenarios</span>
-        <Skeleton className="h-56 w-full rounded-xl" />
-        <Skeleton className="h-56 w-full rounded-xl" />
-        <Skeleton className="h-56 w-full rounded-xl" />
-      </div>
-    );
+  function onNew() {
+    // An empty form, not whatever was last open in the calculator.
+    clear();
+    router.push('/calculator');
   }
 
-  if (scenarios.isError) {
-    return (
-      <div
-        role="alert"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4"
-      >
-        <p className="text-sm">Could not load your scenarios.</p>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => scenarios.refetch()}
-        >
-          Try again
-        </Button>
-      </div>
-    );
-  }
-
-  if (scenarios.data.length === 0) {
-    return (
-      <div className="rounded-xl border bg-card p-8 text-center">
-        <p className="font-medium">No saved scenarios yet</p>
-        <p className="mt-1 text-muted-foreground text-sm">
-          Calculate a client's borrowing power, then press Save on the results.
-        </p>
-        <Button asChild size="sm" className="mt-4">
-          <Link href="/calculator">Go to the calculator</Link>
-        </Button>
-      </div>
-    );
-  }
+  const all = scenarios.data ?? [];
+  const needle = query.trim().toLowerCase();
+  const shown = needle
+    ? all.filter((scenario) => scenario.name.toLowerCase().includes(needle))
+    : all;
 
   return (
-    <>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {scenarios.data.map((scenario) => (
-          <ScenarioCard
-            key={scenario.id}
-            scenario={scenario}
-            onOpen={() => onOpen(scenario)}
-            onDelete={() => setToDelete(scenario)}
-          />
-        ))}
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="font-semibold text-2xl">
+            Scenarios
+            {all.length > 0 && (
+              <span className="ml-2 font-normal text-base text-muted-foreground">
+                {all.length}
+              </span>
+            )}
+          </h1>
+          <p className="text-muted-foreground text-sm">
+            Clients you have saved, with the result at the time.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {all.length >= SEARCH_FROM && (
+            <div className="relative">
+              <Search className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 size-4 text-muted-foreground" />
+              <Input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search by name"
+                aria-label="Search scenarios by name"
+                className="h-9 w-48 pl-9 sm:w-64"
+              />
+            </div>
+          )}
+          <Button type="button" size="sm" onClick={onNew}>
+            <Plus /> New scenario
+          </Button>
+        </div>
       </div>
+
+      {scenarios.isPending && (
+        <div
+          className="divide-y overflow-hidden rounded-xl border bg-card"
+          aria-busy="true"
+        >
+          <span className="sr-only">Loading scenarios</span>
+          {[0, 1, 2].map((row) => (
+            <div key={row} className="flex items-center gap-6 px-5 py-4">
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-48" />
+                <Skeleton className="h-3 w-64" />
+              </div>
+              <Skeleton className="h-8 w-28" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {scenarios.isError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4"
+        >
+          <p className="text-sm">Could not load your scenarios.</p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => scenarios.refetch()}
+          >
+            Try again
+          </Button>
+        </div>
+      )}
+
+      {scenarios.isSuccess && all.length === 0 && (
+        <div className="rounded-xl border border-dashed bg-card px-6 py-12 text-center">
+          <p className="font-medium">No saved scenarios yet</p>
+          <p className="mx-auto mt-1 max-w-sm text-muted-foreground text-sm">
+            Work out a client's borrowing power, then press Save on the results
+            to keep it here.
+          </p>
+          <Button type="button" size="sm" className="mt-4" onClick={onNew}>
+            <Plus /> New scenario
+          </Button>
+        </div>
+      )}
+
+      {all.length > 0 && shown.length === 0 && (
+        <div className="rounded-xl border bg-card px-6 py-10 text-center">
+          <p className="font-medium">
+            No scenario is named like "{query.trim()}"
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="mt-3"
+            onClick={() => setQuery('')}
+          >
+            Clear search
+          </Button>
+        </div>
+      )}
+
+      {shown.length > 0 && (
+        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+          {shown.map((scenario) => (
+            <ScenarioRow
+              key={scenario.id}
+              scenario={scenario}
+              onOpen={() => onOpen(scenario)}
+              onRename={() => setToRename(scenario)}
+              onDelete={() => setToDelete(scenario)}
+            />
+          ))}
+        </ul>
+      )}
+
+      {toRename && (
+        <RenameScenarioDialog
+          // A new key per scenario, so the name field starts from its name.
+          key={toRename.id}
+          scenario={toRename}
+          onClose={() => setToRename(null)}
+        />
+      )}
 
       <Dialog
         open={toDelete !== null}
@@ -143,6 +226,6 @@ export function ScenarioList() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }
