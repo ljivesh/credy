@@ -2,25 +2,18 @@
 
 import type { Observation, Trace } from '@credy/schemas';
 import { useQuery } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  ChevronDown,
-  MessageSquareText,
-  Sparkles,
-  Wrench,
-} from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Markdown } from '@/app/_components/prompt-kit/markdown';
-import { Button } from '@/app/_components/ui/button';
 import { Skeleton } from '@/app/_components/ui/skeleton';
 import { ApiError, fetchTrace } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { formatCount, formatDuration, formatTime, promptLabel } from './format';
 import { JsonView } from './json-view';
-import { StatusBadge } from './status-badge';
+import { StatusText } from './status-badge';
 
-/** What is open on the right: the whole reply, or one step by position. */
+/** What is open under the timeline: the whole reply, or one step. */
 type Selected = 'reply' | number;
 
 // --- What a model call was sent and wrote back, read defensively: the
@@ -63,39 +56,226 @@ function sentMessages(value: unknown): SentMessage[] | null {
   }));
 }
 
-// --- Small pieces
+// --- The timeline
 
-function SectionTitle({ children }: { children: React.ReactNode }) {
+// Gaps between the marks on the time ruler, in milliseconds.
+const TICK_STEPS = [
+  10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000, 20_000, 30_000, 60_000,
+  120_000, 300_000,
+];
+
+/** Marks for the ruler: at most five, on round numbers. */
+function ticks(total: number): number[] {
+  const step =
+    TICK_STEPS.find((gap) => total / gap <= 5) ?? Math.ceil(total / 5);
+  const marks: number[] = [];
+  // A mark at the very end would have no room for its label.
+  for (let at = 0; at < total * 0.95; at += step) marks.push(at);
+  return marks;
+}
+
+/** "0", "500 ms", "5 s": a mark on the ruler. */
+function tickLabel(ms: number): string {
+  if (ms === 0) return '0';
+  return ms < 1000 ? `${ms} ms` : `${ms / 1000} s`;
+}
+
+const NAME_COLUMN = 'w-32 shrink-0 truncate px-3 sm:w-64';
+const TIME_COLUMN = 'w-16 shrink-0 px-3 text-right tabular-nums';
+
+function Row({
+  name,
+  mono,
+  barClass,
+  start,
+  duration,
+  total,
+  marks,
+  active,
+  onSelect,
+}: {
+  name: string;
+  /** For a tool's name, which is an identifier. */
+  mono?: boolean;
+  barClass: string;
+  /** Milliseconds after the reply began. */
+  start: number;
+  duration: number;
+  total: number;
+  marks: number[];
+  active: boolean;
+  onSelect: () => void;
+}) {
+  const left = Math.min(Math.max((start / total) * 100, 0), 99.5);
+  const width = Math.min(Math.max((duration / total) * 100, 0.5), 100 - left);
   return (
-    <h3 className="mb-2 font-medium text-muted-foreground text-xs uppercase tracking-wider">
-      {children}
-    </h3>
+    <li>
+      <button
+        type="button"
+        aria-current={active}
+        onClick={onSelect}
+        className={cn(
+          'flex h-9 w-full items-center border-t text-left text-sm transition-colors',
+          active ? 'bg-muted' : 'hover:bg-muted/50'
+        )}
+      >
+        <span className={NAME_COLUMN}>
+          <span
+            className={cn(active && 'font-medium', mono && 'font-mono text-xs')}
+          >
+            {name}
+          </span>
+        </span>
+        <span className="relative h-full min-w-0 flex-1 border-l">
+          {marks.slice(1).map((mark) => (
+            <span
+              key={mark}
+              aria-hidden
+              className="absolute inset-y-0 border-l border-dashed"
+              style={{ left: `${(mark / total) * 100}%` }}
+            />
+          ))}
+          <span
+            className={cn('absolute top-3 h-3 rounded-sm', barClass)}
+            style={{ left: `${left}%`, width: `${width}%` }}
+          />
+        </span>
+        <span className={cn(TIME_COLUMN, 'text-muted-foreground text-xs')}>
+          {formatDuration(duration)}
+        </span>
+      </button>
+    </li>
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+function Timeline({
+  trace,
+  selected,
+  onSelect,
+}: {
+  trace: Trace;
+  selected: Selected;
+  onSelect: (selected: Selected) => void;
+}) {
+  const total = Math.max(trace.durationMs, 1);
+  const marks = ticks(total);
+  const began = Date.parse(trace.startedAt);
+  let modelCalls = 0;
+
   return (
-    <div className="px-4 py-3">
-      <p className="text-muted-foreground text-xs">{label}</p>
-      <p className="mt-0.5 truncate font-medium text-sm tabular-nums">
-        {value}
+    <div>
+      <div className="overflow-hidden rounded-lg border">
+        <div className="flex h-8 items-center text-muted-foreground text-xs">
+          <span className={NAME_COLUMN}>Step</span>
+          <span className="relative h-full min-w-0 flex-1 border-l">
+            {marks.map((mark) => (
+              <span
+                key={mark}
+                className="absolute top-2 pl-1.5 tabular-nums"
+                style={{ left: `${(mark / total) * 100}%` }}
+              >
+                {tickLabel(mark)}
+              </span>
+            ))}
+          </span>
+          <span className={TIME_COLUMN}>Took</span>
+        </div>
+        <ol>
+          <Row
+            name="Whole reply"
+            barClass="bg-foreground/25"
+            start={0}
+            duration={trace.durationMs}
+            total={total}
+            marks={marks}
+            active={selected === 'reply'}
+            onSelect={() => onSelect('reply')}
+          />
+          {trace.observations.map((step, index) => {
+            const isModel = step.type === 'generation';
+            if (isModel) modelCalls++;
+            return (
+              <Row
+                key={step.id}
+                name={isModel ? `Model call ${modelCalls}` : step.name}
+                mono={!isModel}
+                barClass={
+                  step.status === 'error'
+                    ? 'bg-red-500'
+                    : isModel
+                      ? 'bg-primary'
+                      : 'bg-amber-500'
+                }
+                start={Date.parse(step.startedAt) - began}
+                duration={step.durationMs}
+                total={total}
+                marks={marks}
+                active={selected === index}
+                onSelect={() => onSelect(index)}
+              />
+            );
+          })}
+        </ol>
+      </div>
+      <p className="mt-2 flex flex-wrap gap-x-4 text-muted-foreground text-xs">
+        <span>
+          <span
+            aria-hidden
+            className="mr-1.5 inline-block size-2 rounded-sm bg-primary"
+          />
+          Model call
+        </span>
+        <span>
+          <span
+            aria-hidden
+            className="mr-1.5 inline-block size-2 rounded-sm bg-amber-500"
+          />
+          Tool run
+        </span>
+        <span>
+          <span
+            aria-hidden
+            className="mr-1.5 inline-block size-2 rounded-sm bg-red-500"
+          />
+          Failed
+        </span>
       </p>
     </div>
   );
 }
 
-/** A tool the model asked for, with the arguments it chose. */
-function ToolRequestCard({ call }: { call: ToolRequest }) {
+// --- What is shown for the selected row
+
+function Heading({ children }: { children: React.ReactNode }) {
+  return <h3 className="mb-2 font-medium text-sm">{children}</h3>;
+}
+
+function ErrorNote({
+  title,
+  detail,
+}: {
+  title: string;
+  detail: string | null;
+}) {
   return (
-    <div className="rounded-lg border">
-      <p className="flex items-center gap-2 border-b px-3 py-2 text-sm">
-        <Wrench aria-hidden className="size-3.5 text-amber-500" />
-        Asked for <span className="font-medium font-mono">{call.name}</span>
+    <div className="border-red-500 border-l-2 pl-3">
+      <p className="font-medium text-red-600 text-sm dark:text-red-400">
+        {title}
       </p>
-      <JsonView
-        value={call.arguments}
-        className="[&_pre]:rounded-none [&_pre]:border-0"
-      />
+      {detail && <p className="mt-1 break-words font-mono text-xs">{detail}</p>}
+    </div>
+  );
+}
+
+/** A tool the model asked for, with the arguments it chose. */
+function ToolRequestBlock({ call }: { call: ToolRequest }) {
+  return (
+    <div>
+      <p className="mb-1.5 text-muted-foreground text-sm">
+        Asks to run{' '}
+        <span className="font-mono text-foreground text-xs">{call.name}</span>
+      </p>
+      <JsonView value={call.arguments} />
     </div>
   );
 }
@@ -122,102 +302,64 @@ function MessageRow({
   const text = typeof message.content === 'string' ? message.content : '';
 
   return (
-    <li className="grid gap-1.5 sm:grid-cols-[6.5rem_minmax(0,1fr)] sm:gap-3">
-      <div className="pt-0.5">
-        <span
-          className={cn(
-            'inline-block rounded-md px-1.5 py-0.5 font-medium text-xs',
-            message.role === 'user' && 'bg-muted text-foreground',
-            message.role === 'assistant' && 'bg-primary/10 text-primary',
-            message.role === 'tool' &&
-              'bg-amber-500/10 text-amber-700 dark:text-amber-400'
-          )}
-        >
-          {who}
-        </span>
+    <li className="grid gap-1 py-3 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-4">
+      <div className="text-muted-foreground text-sm">
+        {who}
         {toolName && (
-          <p className="mt-1 truncate font-mono text-muted-foreground text-xs">
-            {toolName}
-          </p>
+          <span className="block truncate font-mono text-xs">{toolName}</span>
         )}
       </div>
-      <div className="min-w-0 space-y-2">
+      <div className="min-w-0 space-y-3 text-sm">
         {message.role === 'tool' ? (
           <JsonView value={message.content} className="[&_pre]:max-h-48" />
         ) : (
-          text && (
-            <div className="rounded-lg border bg-card px-3 py-2 text-sm">
-              <Markdown>{text}</Markdown>
-            </div>
-          )
+          text && <Markdown>{text}</Markdown>
         )}
         {message.toolCalls.map((call) => (
-          <ToolRequestCard key={call.id} call={call} />
+          <ToolRequestBlock key={call.id} call={call} />
         ))}
       </div>
     </li>
   );
 }
 
-// --- The right-hand side
-
-function ReplyPanel({ trace }: { trace: Trace }) {
+function ReplyDetail({ trace }: { trace: Trace }) {
   const [showSystem, setShowSystem] = useState(false);
   return (
     <div className="space-y-6">
       {trace.error && (
-        <div className="rounded-lg border border-red-400/60 bg-red-500/5 p-3">
-          <p className="font-medium text-red-600 text-sm dark:text-red-400">
-            The reply failed
-          </p>
-          <p className="mt-1 break-words font-mono text-xs">{trace.error}</p>
-        </div>
+        <ErrorNote title="The reply failed" detail={trace.error} />
       )}
-
       <div>
-        <SectionTitle>The broker asked</SectionTitle>
-        <div className="rounded-lg border bg-muted/40 px-3 py-2 text-sm">
-          {trace.input}
-        </div>
+        <Heading>Question</Heading>
+        <p className="text-sm">{trace.input}</p>
       </div>
-
       <div>
-        <SectionTitle>The assistant answered</SectionTitle>
+        <Heading>Answer shown to the broker</Heading>
         {trace.output ? (
-          <div className="rounded-lg border bg-card px-4 py-3 text-sm">
+          <div className="text-sm">
             <Markdown>{trace.output}</Markdown>
           </div>
         ) : (
-          <p className="rounded-lg border border-dashed px-3 py-2 text-muted-foreground text-sm">
-            Nothing was shown to the broker.
-          </p>
+          <p className="text-muted-foreground text-sm">Nothing was shown.</p>
         )}
       </div>
-
       <div>
         <button
           type="button"
           aria-expanded={showSystem}
           onClick={() => setShowSystem(!showSystem)}
-          className="flex items-center gap-1.5 font-medium text-muted-foreground text-xs uppercase tracking-wider hover:text-foreground"
+          className="text-sm underline underline-offset-2"
         >
-          <ChevronDown
-            aria-hidden
-            className={cn(
-              'size-3.5 transition-transform',
-              !showSystem && '-rotate-90'
-            )}
-          />
-          Instructions the model was given (prompt{' '}
-          {promptLabel(trace.promptVersion)})
+          {showSystem ? 'Hide' : 'Show'} the instructions the model was given
         </button>
-        {showSystem && <JsonView value={trace.system} className="mt-2" />}
+        {showSystem && <JsonView value={trace.system} className="mt-3" />}
       </div>
     </div>
   );
 }
 
-function StepPanel({ step }: { step: Observation }) {
+function StepDetail({ step }: { step: Observation }) {
   const isModel = step.type === 'generation';
   const messages = isModel ? sentMessages(step.input) : null;
   const output = isRecord(step.output) ? step.output : null;
@@ -233,25 +375,29 @@ function StepPanel({ step }: { step: Observation }) {
   return (
     <div className="space-y-6">
       {step.status === 'error' && (
-        <div className="rounded-lg border border-red-400/60 bg-red-500/5 p-3">
-          <p className="font-medium text-red-600 text-sm dark:text-red-400">
-            {isModel ? 'The model call failed' : 'The tool reported an error'}
-          </p>
-          {step.error && (
-            <p className="mt-1 break-words font-mono text-xs">{step.error}</p>
-          )}
-        </div>
+        <ErrorNote
+          title={
+            isModel ? 'The model call failed' : 'The tool reported an error'
+          }
+          detail={step.error}
+        />
       )}
 
       {isModel ? (
         <>
           <div>
-            <SectionTitle>
+            <Heading>
               Sent to the model
-              {messages && ` · ${messages.length} messages`}
-            </SectionTitle>
+              {messages && (
+                <span className="font-normal text-muted-foreground">
+                  {' '}
+                  ({messages.length}{' '}
+                  {messages.length === 1 ? 'message' : 'messages'})
+                </span>
+              )}
+            </Heading>
             {messages ? (
-              <ol className="space-y-3">
+              <ol className="divide-y border-y">
                 {messages.map((message, index) => (
                   <MessageRow
                     // The conversation is fixed once recorded.
@@ -268,19 +414,15 @@ function StepPanel({ step }: { step: Observation }) {
           </div>
           {step.status === 'ok' && (
             <div>
-              <SectionTitle>The model wrote back</SectionTitle>
+              <Heading>The model wrote back</Heading>
               {output ? (
-                <div className="space-y-2">
-                  {text && (
-                    <div className="rounded-lg border bg-card px-4 py-3 text-sm">
-                      <Markdown>{text}</Markdown>
-                    </div>
-                  )}
+                <div className="space-y-3 text-sm">
+                  {text && <Markdown>{text}</Markdown>}
                   {asked.map((call) => (
-                    <ToolRequestCard key={call.id} call={call} />
+                    <ToolRequestBlock key={call.id} call={call} />
                   ))}
                   {!text && asked.length === 0 && (
-                    <p className="text-muted-foreground text-sm">Nothing.</p>
+                    <p className="text-muted-foreground">Nothing.</p>
                   )}
                 </div>
               ) : (
@@ -292,11 +434,11 @@ function StepPanel({ step }: { step: Observation }) {
       ) : (
         <>
           <div>
-            <SectionTitle>Arguments</SectionTitle>
+            <Heading>Arguments</Heading>
             <JsonView value={step.input} />
           </div>
           <div>
-            <SectionTitle>Result</SectionTitle>
+            <Heading>Result</Heading>
             <JsonView value={step.output} className="[&_pre]:max-h-[32rem]" />
           </div>
         </>
@@ -305,94 +447,28 @@ function StepPanel({ step }: { step: Observation }) {
   );
 }
 
-// --- The left-hand side
-
-/**
- * One line of the timeline. The bar shows when the step ran within the
- * whole reply and how long it took.
- */
-function TimelineItem({
-  step,
-  trace,
-  active,
-  onSelect,
-}: {
-  step: Observation;
-  trace: Trace;
-  active: boolean;
-  onSelect: () => void;
-}) {
-  const isModel = step.type === 'generation';
-  const total = Math.max(trace.durationMs, 1);
-  const offset = Date.parse(step.startedAt) - Date.parse(trace.startedAt);
-  const left = Math.min(Math.max((offset / total) * 100, 0), 98);
-  const width = Math.min(
-    Math.max((step.durationMs / total) * 100, 2),
-    100 - left
-  );
-  const failed = step.status === 'error';
-
+/** "Label value" pairs on one line, for the facts about a reply or step. */
+function Facts({ facts }: { facts: [label: string, value: string][] }) {
   return (
-    <li>
-      <button
-        type="button"
-        aria-current={active}
-        onClick={onSelect}
-        className={cn(
-          'w-full rounded-lg border border-transparent px-3 py-2.5 text-left transition-colors',
-          active ? 'border-border bg-card shadow-sm' : 'hover:bg-muted/60'
-        )}
-      >
-        <span className="flex items-center gap-2">
-          <span
-            className={cn(
-              'flex size-6 shrink-0 items-center justify-center rounded-md',
-              failed
-                ? 'bg-red-500/10 text-red-600 dark:text-red-400'
-                : isModel
-                  ? 'bg-primary/10 text-primary'
-                  : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
-            )}
-          >
-            {isModel ? (
-              <Sparkles aria-hidden className="size-3.5" />
-            ) : (
-              <Wrench aria-hidden className="size-3.5" />
-            )}
-          </span>
-          <span className="min-w-0 flex-1 truncate font-medium text-sm">
-            {isModel ? 'Model call' : step.name}
-          </span>
-          <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
-            {formatDuration(step.durationMs)}
-          </span>
-        </span>
-        <span className="mt-2 block h-1.5 rounded-full bg-muted">
-          <span
-            className={cn(
-              'block h-full rounded-full',
-              failed ? 'bg-red-500' : isModel ? 'bg-primary' : 'bg-amber-500'
-            )}
-            style={{ marginLeft: `${left}%`, width: `${width}%` }}
-          />
-        </span>
-        <span className="mt-1.5 block truncate text-muted-foreground text-xs">
-          {failed
-            ? 'Failed'
-            : isModel
-              ? step.inputTokens === null && step.outputTokens === null
-                ? step.name
-                : `${formatCount(step.inputTokens ?? 0)} in · ${formatCount(step.outputTokens ?? 0)} out`
-              : 'Tool run'}
-        </span>
-      </button>
-    </li>
+    <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+      {facts.map(([label, value]) => (
+        <div key={label} className="flex gap-1.5">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="tabular-nums">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
+function tokenText(input: number | null, output: number | null): string {
+  if (input === null && output === null) return '—';
+  return `${formatCount(input ?? 0)} in, ${formatCount(output ?? 0)} out`;
+}
+
 /**
- * The page for one trace: what was asked, and on the left every step the
- * assistant took to answer; choosing a step shows what went in and out.
+ * The page for one trace: the facts, a timeline of every step the
+ * assistant took, and under it what went in and out of the chosen step.
  */
 export function TraceDetail({ id }: { id: string }) {
   const [selected, setSelected] = useState<Selected>('reply');
@@ -404,152 +480,94 @@ export function TraceDetail({ id }: { id: string }) {
   const trace = query.data;
   const step =
     typeof selected === 'number' ? trace?.observations[selected] : undefined;
-  const firstText = trace?.observations.find(
-    (item) => item.firstTokenMs !== null
-  );
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
-      <Button asChild variant="ghost" size="sm" className="-ml-2">
-        <Link href="/admin/traces">
-          <ArrowLeft aria-hidden className="size-4" />
-          All traces
-        </Link>
-      </Button>
+    <div className="mx-auto max-w-5xl space-y-5">
+      <Link
+        href="/admin/traces"
+        className="inline-flex items-center gap-1.5 text-muted-foreground text-sm hover:text-foreground"
+      >
+        <ArrowLeft aria-hidden className="size-4" />
+        All traces
+      </Link>
 
       {query.isPending && (
         <div className="space-y-4">
-          <Skeleton className="h-16 w-full rounded-xl" />
-          <Skeleton className="h-80 w-full rounded-xl" />
+          <Skeleton className="h-10 w-2/3" />
+          <Skeleton className="h-48 w-full" />
         </div>
       )}
 
       {query.isError && (
-        <div className="rounded-xl border border-dashed p-12 text-center">
-          <p className="font-medium">
-            {query.error instanceof ApiError && query.error.status === 404
-              ? 'This trace does not exist'
-              : 'Could not load the trace'}
-          </p>
-        </div>
+        <p className="py-10 text-center text-muted-foreground text-sm">
+          {query.error instanceof ApiError && query.error.status === 404
+            ? 'This trace does not exist.'
+            : 'Could not load the trace.'}
+        </p>
       )}
 
       {trace && (
         <>
-          <div>
-            <h1 className="line-clamp-2 font-semibold text-2xl tracking-tight">
+          <div className="space-y-2">
+            <h1 className="line-clamp-2 font-semibold text-2xl">
               {trace.input}
             </h1>
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-muted-foreground text-sm">
-              <StatusBadge status={trace.status} />
-              <span>{formatTime(trace.startedAt)}</span>
-              <span aria-hidden>·</span>
-              <span>
-                {trace.userName} ({trace.userEmail})
-              </span>
-            </div>
+            <p className="text-muted-foreground text-sm">
+              <StatusText status={trace.status} className="mr-2" />
+              {formatTime(trace.startedAt)}, by {trace.userName} (
+              {trace.userEmail})
+            </p>
+            <Facts
+              facts={[
+                ['Took', formatDuration(trace.durationMs)],
+                ['Tokens', tokenText(trace.inputTokens, trace.outputTokens)],
+                ['Model', trace.model ?? '—'],
+                ['Prompt', promptLabel(trace.promptVersion)],
+              ]}
+            />
           </div>
 
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-5 [&>*]:bg-card">
-            <Metric label="Took" value={formatDuration(trace.durationMs)} />
-            <Metric
-              label="First text after"
-              value={
-                firstText?.firstTokenMs == null
-                  ? '—'
-                  : formatDuration(
-                      Date.parse(firstText.startedAt) -
-                        Date.parse(trace.startedAt) +
-                        firstText.firstTokenMs
-                    )
-              }
-            />
-            <Metric
-              label="Tokens"
-              value={
-                trace.inputTokens === null && trace.outputTokens === null
-                  ? '—'
-                  : `${formatCount(trace.inputTokens ?? 0)} in · ${formatCount(trace.outputTokens ?? 0)} out`
-              }
-            />
-            <Metric label="Model" value={trace.model ?? '—'} />
-            <Link
-              href="/admin/prompt"
-              className="col-span-2 transition-colors hover:!bg-muted lg:col-span-1"
-            >
-              <Metric
-                label="Prompt version"
-                value={promptLabel(trace.promptVersion)}
-              />
-            </Link>
-          </div>
+          <Timeline trace={trace} selected={selected} onSelect={setSelected} />
 
-          <div className="grid items-start gap-5 lg:grid-cols-[19rem_minmax(0,1fr)]">
-            <nav
-              aria-label="Steps"
-              className="rounded-xl border bg-muted/30 p-2 lg:sticky lg:top-4"
-            >
-              <ol className="space-y-1">
-                <li>
-                  <button
-                    type="button"
-                    aria-current={selected === 'reply'}
-                    onClick={() => setSelected('reply')}
-                    className={cn(
-                      'flex w-full items-center gap-2 rounded-lg border border-transparent px-3 py-2.5 text-left transition-colors',
-                      selected === 'reply'
-                        ? 'border-border bg-card shadow-sm'
-                        : 'hover:bg-muted/60'
-                    )}
-                  >
-                    <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-foreground">
-                      <MessageSquareText aria-hidden className="size-3.5" />
+          <section className="space-y-4">
+            {step ? (
+              <>
+                <div className="space-y-1.5 border-b pb-3">
+                  <h2 className="font-semibold">
+                    {step.type === 'generation' ? 'Model call' : 'Tool run'}{' '}
+                    <span className="font-mono font-normal text-muted-foreground text-sm">
+                      {step.name}
                     </span>
-                    <span className="flex-1 font-medium text-sm">
-                      Question and answer
-                    </span>
-                  </button>
-                </li>
-                {trace.observations.map((item, index) => (
-                  <TimelineItem
-                    key={item.id}
-                    step={item}
-                    trace={trace}
-                    active={selected === index}
-                    onSelect={() => setSelected(index)}
+                  </h2>
+                  <Facts
+                    facts={[
+                      ['Took', formatDuration(step.durationMs)],
+                      ...(step.type === 'generation'
+                        ? ([
+                            [
+                              'Tokens',
+                              tokenText(step.inputTokens, step.outputTokens),
+                            ],
+                            [
+                              'First text after',
+                              step.firstTokenMs === null
+                                ? '—'
+                                : formatDuration(step.firstTokenMs),
+                            ],
+                          ] as [string, string][])
+                        : []),
+                    ]}
                   />
-                ))}
-              </ol>
-              <p className="px-3 pt-2 pb-1 text-muted-foreground text-xs">
-                {trace.generations} model{' '}
-                {trace.generations === 1 ? 'call' : 'calls'} · {trace.toolCalls}{' '}
-                tool {trace.toolCalls === 1 ? 'run' : 'runs'}
-              </p>
-            </nav>
-
-            <section className="min-w-0 rounded-xl border bg-background p-4 sm:p-5">
-              {step ? (
-                <>
-                  <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2 border-b pb-3">
-                    <h2 className="font-semibold">
-                      {step.type === 'generation' ? 'Model call' : 'Tool run'}{' '}
-                      <span className="font-mono font-normal text-muted-foreground text-sm">
-                        {step.name}
-                      </span>
-                    </h2>
-                    <p className="text-muted-foreground text-xs tabular-nums">
-                      {formatDuration(step.durationMs)}
-                      {step.firstTokenMs !== null &&
-                        ` · first text after ${formatDuration(step.firstTokenMs)}`}
-                    </p>
-                  </div>
-                  <StepPanel step={step} />
-                </>
-              ) : (
-                <ReplyPanel trace={trace} />
-              )}
-            </section>
-          </div>
+                </div>
+                <StepDetail step={step} />
+              </>
+            ) : (
+              <>
+                <h2 className="border-b pb-3 font-semibold">Whole reply</h2>
+                <ReplyDetail trace={trace} />
+              </>
+            )}
+          </section>
         </>
       )}
     </div>

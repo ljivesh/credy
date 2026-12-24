@@ -27,16 +27,12 @@ function coloured(json: string) {
   for (const match of json.matchAll(TOKEN)) {
     const start = match.index;
     if (start > last) parts.push(json.slice(last, start));
-    const [whole, key, text, number] = match;
+    const [whole, key] = match;
     parts.push(
       <span
         key={start}
-        className={cn(
-          key && 'text-foreground',
-          text && 'text-primary',
-          number && 'text-amber-700 dark:text-amber-400',
-          !key && !text && !number && 'text-muted-foreground italic'
-        )}
+        // Only the keys are set apart; values read as plain text.
+        className={cn(key && 'text-muted-foreground')}
       >
         {whole}
       </span>
@@ -79,18 +75,18 @@ export function JsonView({
         type="button"
         onClick={copy}
         aria-label="Copy"
-        className="absolute top-2 right-2 rounded-md border bg-background p-1.5 text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/json:opacity-100"
+        className="absolute top-1.5 right-1.5 rounded-sm bg-background p-1.5 text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/json:opacity-100"
       >
         {copied ? (
-          <Check aria-hidden className="size-3.5 text-primary" />
+          <Check aria-hidden className="size-3.5" />
         ) : (
           <Copy aria-hidden className="size-3.5" />
         )}
       </button>
       <pre
         className={cn(
-          'max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted/40 p-3 text-xs leading-relaxed',
-          isText ? 'font-sans text-sm' : 'text-muted-foreground'
+          'max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/50 p-3 text-xs leading-relaxed',
+          isText && 'font-sans text-sm'
         )}
       >
         {isText ? body : coloured(body)}

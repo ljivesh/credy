@@ -8,7 +8,7 @@ import {
   type PromptVersion,
 } from '@credy/schemas';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Info, Loader2, Pencil, Radio } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -24,7 +24,7 @@ import {
 } from '@/app/_components/ui/dialog';
 import { Input } from '@/app/_components/ui/input';
 import { Skeleton } from '@/app/_components/ui/skeleton';
-import { Textarea } from '@/app/_components/ui/textarea';
+import { TextTabs } from '@/app/_components/ui/text-tabs';
 import {
   ApiError,
   createPromptVersion,
@@ -48,70 +48,76 @@ function errorText(error: unknown): string {
     : 'Could not save. Try again.';
 }
 
-function LiveBadge() {
+/** A green dot and the word: the version the assistant is using. */
+function Live() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 font-medium text-primary-foreground text-xs">
-      <Radio aria-hidden className="size-3" />
+    <span className="inline-flex items-center gap-1.5 text-primary text-xs">
+      <span aria-hidden className="size-1.5 rounded-full bg-primary" />
       Live
     </span>
   );
 }
 
-/** The prompt as a document: headings stand out, bullets hang. */
+// The prompt is shown as the model receives it: the same text, in a
+// fixed-width font. Reading and editing use the same type, so the text
+// does not move when editing starts.
+const PROMPT_TYPE = 'font-mono text-[13px] leading-6';
+
+/** The prompt, line by line, with line numbers. */
 function PromptText({ content }: { content: string }) {
   return (
-    <div className="text-sm leading-relaxed">
-      {content.split('\n').map((line, index) => {
-        // The lines of a saved version never change or reorder.
-        const key = index;
-        if (line.startsWith('#')) {
-          return (
-            <p
-              key={key}
-              className="mt-5 mb-1.5 font-semibold text-base first:mt-0"
-            >
-              {line.replace(/^#+\s*/, '')}
-            </p>
-          );
-        }
-        if (line.startsWith('- ')) {
-          return (
-            <p key={key} className="my-1 flex gap-2 pl-1">
-              <span aria-hidden className="text-muted-foreground">
-                •
-              </span>
-              <span className="min-w-0">{line.slice(2)}</span>
-            </p>
-          );
-        }
-        if (line.trim() === '') return <div key={key} className="h-2" />;
-        return (
-          <p key={key} className="my-1">
-            {line}
-          </p>
-        );
-      })}
+    <div className={cn(PROMPT_TYPE, 'py-3')}>
+      {content.split('\n').map((line, index) => (
+        <div
+          // The lines of a saved version never change or reorder.
+          // biome-ignore lint/suspicious/noArrayIndexKey: static list
+          key={index}
+          className="flex"
+        >
+          <span
+            aria-hidden
+            className="w-12 shrink-0 select-none pr-4 text-right text-muted-foreground/60"
+          >
+            {index + 1}
+          </span>
+          <span
+            className={cn(
+              'min-w-0 whitespace-pre-wrap break-words pr-4',
+              line.startsWith('#') && 'font-semibold'
+            )}
+          >
+            {line || ' '}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }
 
+type NumberedLine = DiffLine & { before: number | null; after: number | null };
+
 // Unchanged lines kept on each side of a change.
-const CONTEXT = 2;
+const CONTEXT = 3;
 
 /**
- * The diff with long unchanged stretches folded into a count, so a
- * one-line change in a long prompt is not lost among the rest.
+ * The diff with line numbers on both sides, and long unchanged stretches
+ * folded into a count, so a one-line change in a long prompt is not lost.
  */
-function withContext(lines: DiffLine[]): (DiffLine | { skipped: number })[] {
-  const near = lines.map((_, index) =>
-    lines
-      .slice(Math.max(index - CONTEXT, 0), index + CONTEXT + 1)
-      .some((line) => line.kind !== 'same')
-  );
-  const rows: (DiffLine | { skipped: number })[] = [];
+function foldedDiff(lines: DiffLine[]): (NumberedLine | { skipped: number })[] {
+  let before = 0;
+  let after = 0;
+  const numbered: NumberedLine[] = lines.map((line) => ({
+    ...line,
+    before: line.kind === 'added' ? null : ++before,
+    after: line.kind === 'removed' ? null : ++after,
+  }));
+  const rows: (NumberedLine | { skipped: number })[] = [];
   let skipped = 0;
-  lines.forEach((line, index) => {
-    if (near[index]) {
+  numbered.forEach((line, index) => {
+    const nearChange = numbered
+      .slice(Math.max(index - CONTEXT, 0), index + CONTEXT + 1)
+      .some((other) => other.kind !== 'same');
+    if (nearChange) {
       if (skipped > 0) rows.push({ skipped });
       skipped = 0;
       rows.push(line);
@@ -134,34 +140,30 @@ function Changes({
   beforeName: string;
 }) {
   const lines = useMemo(() => diffLines(before, after), [before, after]);
+  const rows = useMemo(() => foldedDiff(lines), [lines]);
   const added = lines.filter((line) => line.kind === 'added').length;
   const removed = lines.filter((line) => line.kind === 'removed').length;
-  const rows = useMemo(() => withContext(lines), [lines]);
 
   if (added === 0 && removed === 0) {
     return (
-      <p className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm">
+      <p className="px-4 py-10 text-center text-muted-foreground text-sm">
         The same text as {beforeName}.
       </p>
     );
   }
   return (
     <div>
-      <p className="mb-2 text-muted-foreground text-xs">
-        Compared with {beforeName}:{' '}
-        <span className="font-medium text-primary">+{added} lines</span>
-        {' · '}
-        <span className="font-medium text-red-600 dark:text-red-400">
-          −{removed} lines
-        </span>
+      <p className="border-b px-4 py-2 text-muted-foreground text-xs">
+        Compared with {beforeName}: {added} {added === 1 ? 'line' : 'lines'}{' '}
+        added, {removed} removed.
       </p>
-      <div className="overflow-hidden rounded-lg border font-mono text-xs leading-relaxed">
+      <div className={cn(PROMPT_TYPE, 'py-1')}>
         {rows.map((row, index) =>
           'skipped' in row ? (
             <div
               // biome-ignore lint/suspicious/noArrayIndexKey: static list
               key={index}
-              className="select-none border-y bg-muted/40 px-3 py-1 text-center font-sans text-muted-foreground first:border-t-0 last:border-b-0"
+              className="select-none bg-muted/50 px-4 py-0.5 font-sans text-muted-foreground text-xs"
             >
               {row.skipped} unchanged {row.skipped === 1 ? 'line' : 'lines'}
             </div>
@@ -171,60 +173,39 @@ function Changes({
               // biome-ignore lint/suspicious/noArrayIndexKey: static list
               key={index}
               className={cn(
-                'flex gap-2 px-3 py-0.5',
+                'flex',
                 row.kind === 'added' && 'bg-primary/10',
-                row.kind === 'removed' &&
-                  'bg-red-500/10 text-muted-foreground line-through decoration-red-500/40'
+                row.kind === 'removed' && 'bg-red-500/10'
               )}
             >
               <span
                 aria-hidden
+                className="w-10 shrink-0 select-none pr-2 text-right text-muted-foreground/60"
+              >
+                {row.before ?? ''}
+              </span>
+              <span
+                aria-hidden
+                className="w-10 shrink-0 select-none pr-2 text-right text-muted-foreground/60"
+              >
+                {row.after ?? ''}
+              </span>
+              <span
                 className={cn(
-                  'w-3 shrink-0 select-none',
+                  'w-5 shrink-0 select-none text-center',
                   row.kind === 'added' && 'text-primary',
                   row.kind === 'removed' && 'text-red-600 dark:text-red-400'
                 )}
               >
                 {row.kind === 'added' ? '+' : row.kind === 'removed' ? '−' : ''}
               </span>
-              <span className="min-w-0 whitespace-pre-wrap break-words">
+              <span className="min-w-0 whitespace-pre-wrap break-words pr-4">
                 {row.text || ' '}
               </span>
             </div>
           )
         )}
       </div>
-    </div>
-  );
-}
-
-function Tabs<T extends string>({
-  tabs,
-  value,
-  onChange,
-}: {
-  tabs: { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div className="inline-flex gap-1 rounded-lg bg-muted p-1">
-      {tabs.map((tab) => (
-        <button
-          key={tab.value}
-          type="button"
-          aria-pressed={value === tab.value}
-          onClick={() => onChange(tab.value)}
-          className={cn(
-            'rounded-md px-3 py-1 text-sm transition-colors',
-            value === tab.value
-              ? 'bg-background font-medium shadow-sm'
-              : 'text-muted-foreground hover:text-foreground'
-          )}
-        >
-          {tab.label}
-        </button>
-      ))}
     </div>
   );
 }
@@ -322,25 +303,18 @@ export function PromptManager() {
   const cannotSave = busy || !changed || tooShort || tooLong;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div>
-        <h1 className="font-semibold text-2xl tracking-tight">
-          Assistant prompt
-        </h1>
+        <h1 className="font-semibold text-2xl">Assistant prompt</h1>
         <p className="text-muted-foreground text-sm">
           The instructions the assistant follows. A saved version never changes:
           an edit becomes a new one, and the assistant uses whichever is live.
         </p>
       </div>
 
-      {versions.isPending && (
-        <div className="grid gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]">
-          <Skeleton className="h-48 rounded-xl" />
-          <Skeleton className="h-96 rounded-xl" />
-        </div>
-      )}
+      {versions.isPending && <Skeleton className="h-96 w-full" />}
       {versions.isError && (
-        <div className="rounded-xl border border-red-400/60 p-4 text-sm">
+        <div className="text-sm">
           <p className="text-red-600 dark:text-red-400">
             Could not load the prompt.
           </p>
@@ -356,46 +330,46 @@ export function PromptManager() {
       )}
 
       {versions.isSuccess && (
-        <div className="grid items-start gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]">
-          <nav
-            aria-label="Versions"
-            className="rounded-xl border bg-muted/30 p-2 lg:sticky lg:top-4"
-          >
-            <p className="px-3 pt-1.5 pb-2 font-medium text-muted-foreground text-xs uppercase tracking-wider">
-              Versions
-            </p>
-            <ol className="space-y-1 lg:max-h-[65vh] lg:overflow-y-auto">
+        <div className="grid items-start gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+          <nav aria-label="Versions">
+            <h2 className="mb-2 font-medium text-sm">Versions</h2>
+            <ol className="border-t lg:max-h-[70vh] lg:overflow-y-auto">
               {list.map((version) => {
                 const active = version.version === selected;
                 return (
-                  <li key={version.version}>
+                  <li key={version.version} className="border-b">
                     <button
                       type="button"
                       aria-current={active}
                       onClick={() => choose(version)}
                       className={cn(
-                        'w-full rounded-lg border border-transparent px-3 py-2.5 text-left transition-colors',
+                        // The bar on the left marks the open version.
+                        'w-full border-l-2 py-2.5 pr-2 pl-3 text-left transition-colors',
                         active
-                          ? 'border-border bg-card shadow-sm'
-                          : 'hover:bg-muted/60'
+                          ? 'border-foreground bg-muted/60'
+                          : 'border-transparent hover:bg-muted/40'
                       )}
                     >
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="font-medium text-sm">
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span
+                          className={cn('text-sm', active && 'font-medium')}
+                        >
                           {versionName(version.version)}
                         </span>
-                        {version.isLive && <LiveBadge />}
+                        {version.isLive && <Live />}
                       </span>
                       {version.note && (
-                        <span className="mt-1 line-clamp-2 block text-muted-foreground text-xs">
+                        <span className="mt-0.5 line-clamp-2 block text-muted-foreground text-xs">
                           {version.note}
                         </span>
                       )}
-                      <span className="mt-1 block text-muted-foreground/80 text-xs">
-                        {version.createdAt
-                          ? `${formatTime(version.createdAt)}${version.createdByName ? ` · ${version.createdByName}` : ''}`
-                          : 'Part of the code'}
-                      </span>
+                      {version.createdAt && (
+                        <span className="mt-0.5 block text-muted-foreground text-xs">
+                          {formatTime(version.createdAt)}
+                          {version.createdByName &&
+                            `, ${version.createdByName}`}
+                        </span>
+                      )}
                     </button>
                   </li>
                 );
@@ -404,30 +378,28 @@ export function PromptManager() {
           </nav>
 
           {current && (
-            <section className="min-w-0 overflow-hidden rounded-xl border bg-background">
-              <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-5">
+            <section className="min-w-0">
+              <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-semibold">
-                      {editing
-                        ? `New version, from ${versionName(current.version).toLowerCase()}`
-                        : versionName(current.version)}
-                    </h2>
-                    {!editing && current.isLive && <LiveBadge />}
+                  <h2 className="flex flex-wrap items-baseline gap-x-3 font-semibold">
+                    {editing
+                      ? `New version, from ${versionName(current.version).toLowerCase()}`
+                      : versionName(current.version)}
+                    {!editing && current.isLive && <Live />}
                     {changed && (
-                      <span className="rounded-full bg-amber-500/10 px-2 py-0.5 font-medium text-amber-700 text-xs dark:text-amber-400">
+                      <span className="font-normal text-amber-700 text-xs dark:text-amber-400">
                         Not saved
                       </span>
                     )}
-                  </div>
+                  </h2>
                   {!editing && (
-                    <p className="mt-0.5 text-muted-foreground text-xs">
+                    <p className="mt-0.5 text-muted-foreground text-sm">
                       {current.replies === 0 ? (
-                        'Has not answered any replies yet'
+                        'Has not answered any replies.'
                       ) : (
                         <Link
                           href={`/admin/traces?prompt=${current.version}`}
-                          className="underline decoration-dotted underline-offset-2 hover:text-foreground"
+                          className="underline underline-offset-2 hover:text-foreground"
                         >
                           Answered {formatCount(current.replies)}{' '}
                           {current.replies === 1 ? 'reply' : 'replies'}
@@ -441,40 +413,43 @@ export function PromptManager() {
                     {!current.isLive && (
                       <Button
                         size="sm"
-                        variant="outline"
                         disabled={busy}
                         onClick={() => setToMakeLive(current)}
                       >
-                        <Radio aria-hidden className="size-4" />
                         Make live
                       </Button>
                     )}
-                    <Button size="sm" disabled={busy} onClick={startEditing}>
-                      <Pencil aria-hidden className="size-4" />
+                    <Button
+                      size="sm"
+                      // One main action: on a version that is not live,
+                      // that is making it live.
+                      variant={current.isLive ? 'default' : 'outline'}
+                      disabled={busy}
+                      onClick={startEditing}
+                    >
                       Edit as new version
                     </Button>
                   </div>
                 )}
-              </header>
+              </div>
 
               {/* Comparing only makes sense against something else. */}
               {(editing || !current.isLive) && (
-                <div className="border-b px-4 py-2 sm:px-5">
-                  <Tabs
-                    value={tab}
-                    onChange={setTab}
-                    tabs={[
-                      { value: 'text', label: editing ? 'Write' : 'Prompt' },
-                      {
-                        value: 'changes',
-                        label: editing ? 'Changes' : 'Changes from live',
-                      },
-                    ]}
-                  />
-                </div>
+                <TextTabs
+                  value={tab}
+                  onChange={setTab}
+                  className="mb-3"
+                  tabs={[
+                    { value: 'text', label: editing ? 'Write' : 'Prompt' },
+                    {
+                      value: 'changes',
+                      label: editing ? 'Changes' : 'Changes from live',
+                    },
+                  ]}
+                />
               )}
 
-              <div className="p-4 sm:p-5">
+              <div className="overflow-hidden rounded-lg border">
                 {tab === 'changes' ? (
                   editing ? (
                     <Changes
@@ -486,38 +461,41 @@ export function PromptManager() {
                     <Changes
                       before={live?.content ?? ''}
                       after={current.content}
-                      beforeName={`the live one (${versionName(live?.version ?? 0).toLowerCase()})`}
+                      beforeName={`the live version (${versionName(live?.version ?? 0).toLowerCase()})`}
                     />
                   )
                 ) : editing ? (
-                  <Textarea
+                  <textarea
                     aria-label="Prompt"
+                    // biome-ignore lint/a11y/noAutofocus: the editor opens because the admin asked to edit
                     autoFocus
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
                     spellCheck={false}
-                    className="h-[46vh] resize-y font-mono text-[13px] leading-relaxed"
+                    className={cn(
+                      PROMPT_TYPE,
+                      'block h-[55vh] w-full resize-y bg-transparent px-4 py-3 outline-none'
+                    )}
                   />
                 ) : (
                   <PromptText content={current.content} />
                 )}
-
-                <p className="mt-4 flex gap-2 rounded-lg bg-muted/50 px-3 py-2 text-muted-foreground text-xs">
-                  <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-                  The details of the client on screen are added after this text
-                  on every reply. They are not part of what is edited here.
-                </p>
               </div>
 
+              <p className="mt-2 text-muted-foreground text-xs">
+                The details of the client on screen are added after this text on
+                every reply. They are not part of what is edited here.
+              </p>
+
               {editing && (
-                <footer className="flex flex-wrap items-center gap-3 border-t bg-muted/30 px-4 py-3 sm:px-5">
+                <div className="mt-4 flex flex-wrap items-center gap-3">
                   <Input
                     aria-label="What changed (optional)"
                     value={note}
                     maxLength={PROMPT_NOTE_MAX}
                     onChange={(event) => setNote(event.target.value)}
-                    placeholder="What changed? e.g. Shorter answers (optional)"
-                    className="min-w-48 flex-1 bg-background"
+                    placeholder="What changed? (optional)"
+                    className="min-w-48 flex-1"
                   />
                   <span
                     className={cn(
@@ -525,8 +503,8 @@ export function PromptManager() {
                       (tooShort || tooLong) && 'text-red-600 dark:text-red-400'
                     )}
                   >
-                    {length.toLocaleString()} /{' '}
-                    {PROMPT_CONTENT_MAX.toLocaleString()}
+                    {length.toLocaleString()} of{' '}
+                    {PROMPT_CONTENT_MAX.toLocaleString()} characters
                   </span>
                   <div className="flex flex-wrap gap-2">
                     <Button
@@ -553,7 +531,7 @@ export function PromptManager() {
                       Save and make live
                     </Button>
                   </div>
-                </footer>
+                </div>
               )}
             </section>
           )}
