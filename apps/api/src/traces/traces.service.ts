@@ -5,9 +5,7 @@ import {
   type Trace,
   type TraceListQuery,
   type TracePage,
-  type TraceStats,
   type TraceSummary,
-  TRACE_STATS_DAYS,
   traceStatusSchema,
 } from '@credy/schemas';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
@@ -94,14 +92,9 @@ export class TracesService {
   }
 
   /** Every user's traces, newest first, a page at a time. */
-  async list({
-    cursor,
-    limit,
-    status,
-    promptVersion,
-  }: TraceListQuery): Promise<TracePage> {
+  async list({ cursor, limit, status }: TraceListQuery): Promise<TracePage> {
     const rows = await this.db.trace.findMany({
-      where: { status, promptVersion },
+      where: { status },
       // id breaks ties between traces that started in the same millisecond.
       orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
       // One more than asked for, to know whether there is a next page.
@@ -113,34 +106,6 @@ export class TracesService {
     return {
       traces: page.map(toSummary),
       nextCursor: rows.length > limit ? (page.at(-1)?.id ?? null) : null,
-    };
-  }
-
-  /** Totals over the last TRACE_STATS_DAYS days, all users. */
-  async stats(now = new Date()): Promise<TraceStats> {
-    const since = new Date(now.getTime() - TRACE_STATS_DAYS * 86_400_000);
-    const groups = await this.db.trace.groupBy({
-      by: ['status'],
-      where: { startedAt: { gte: since } },
-      _count: { _all: true },
-      _sum: { durationMs: true, inputTokens: true, outputTokens: true },
-    });
-    const count = (status: string) =>
-      groups.find((group) => group.status === status)?._count._all ?? 0;
-    const sum = (pick: (group: (typeof groups)[number]) => number | null) =>
-      groups.reduce((total, group) => total + (pick(group) ?? 0), 0);
-    const total = sum((group) => group._count._all);
-    return {
-      days: TRACE_STATS_DAYS,
-      total,
-      failed: count('error'),
-      stopped: count('stopped'),
-      averageDurationMs:
-        total === 0
-          ? null
-          : Math.round(sum((group) => group._sum.durationMs) / total),
-      inputTokens: sum((group) => group._sum.inputTokens),
-      outputTokens: sum((group) => group._sum.outputTokens),
     };
   }
 

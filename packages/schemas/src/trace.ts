@@ -74,8 +74,6 @@ export const traceListQuerySchema = z.object({
     .max(TRACE_PAGE_MAX)
     .default(TRACE_PAGE_DEFAULT),
   status: traceStatusSchema.optional(),
-  /** Only replies answered with this prompt version; 0 is the built-in one. */
-  promptVersion: z.coerce.number().int().min(0).optional(),
 });
 export type TraceListQuery = z.infer<typeof traceListQuerySchema>;
 
@@ -86,19 +84,3 @@ export const tracePageSchema = z.object({
   nextCursor: z.string().nullable(),
 });
 export type TracePage = z.infer<typeof tracePageSchema>;
-
-/** How many days back the trace totals look. */
-export const TRACE_STATS_DAYS = 7;
-
-/** Totals over the last TRACE_STATS_DAYS days, for the top of the list. */
-export const traceStatsSchema = z.object({
-  days: z.number().int(),
-  total: z.number().int(),
-  failed: z.number().int(),
-  stopped: z.number().int(),
-  /** Null when there are no replies in the period. */
-  averageDurationMs: z.number().int().nullable(),
-  inputTokens: z.number().int(),
-  outputTokens: z.number().int(),
-});
-export type TraceStats = z.infer<typeof traceStatsSchema>;

@@ -19,11 +19,9 @@ import {
   scenarioSchema,
   type Trace,
   type TracePage,
-  type TraceStats,
   type TraceStatus,
   tracePageSchema,
   traceSchema,
-  traceStatsSchema,
 } from '@credy/schemas';
 
 import { splitSseEvents } from './sse';
@@ -233,22 +231,13 @@ export async function deleteConversation(id: string): Promise<void> {
  */
 export async function fetchTraces(
   cursor?: string,
-  status?: TraceStatus,
-  promptVersion?: number
+  status?: TraceStatus
 ): Promise<TracePage> {
   const query = new URLSearchParams();
   if (cursor) query.set('cursor', cursor);
   if (status) query.set('status', status);
-  if (promptVersion !== undefined) {
-    query.set('promptVersion', String(promptVersion));
-  }
   const suffix = query.size > 0 ? `?${query}` : '';
   return tracePageSchema.parse(await apiFetch(`/admin/traces${suffix}`));
-}
-
-/** Admins only: totals over the last week of assistant replies. */
-export async function fetchTraceStats(): Promise<TraceStats> {
-  return traceStatsSchema.parse(await apiFetch('/admin/traces/stats'));
 }
 
 /** Admins only: one trace with every model call and tool run. */

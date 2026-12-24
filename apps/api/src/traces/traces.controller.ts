@@ -2,7 +2,6 @@ import {
   type Trace,
   type TraceListQuery,
   type TracePage,
-  type TraceStats,
   traceListQuerySchema,
 } from '@credy/schemas';
 import { Controller, Get, Param, Query } from '@nestjs/common';
@@ -21,21 +20,12 @@ import { TracesService } from './traces.service.js';
 export class TracesController {
   constructor(private readonly traces: TracesService) {}
 
-  /**
-   * Newest first. `?limit=`, `?cursor=` (from `nextCursor`), `?status=`,
-   * `?promptVersion=`.
-   */
+  /** Newest first. `?limit=`, `?cursor=` (from `nextCursor`), `?status=`. */
   @Get()
   list(
     @Query(new ZodValidationPipe(traceListQuerySchema)) query: TraceListQuery
   ): Promise<TracePage> {
     return this.traces.list(query);
-  }
-
-  /** Totals for the last week. Declared before `:id` so it is not an id. */
-  @Get('stats')
-  stats(): Promise<TraceStats> {
-    return this.traces.stats();
   }
 
   /** One trace with every step, in order. */

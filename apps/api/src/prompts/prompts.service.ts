@@ -56,14 +56,6 @@ export class PromptsService {
       orderBy: { version: 'desc' },
       include: { createdBy: { select: { name: true } } },
     });
-    // How many replies each version has answered, from the traces.
-    const groups = await this.db.trace.groupBy({
-      by: ['promptVersion'],
-      _count: { _all: true },
-    });
-    const replies = (version: number) =>
-      groups.find((group) => group.promptVersion === version)?._count._all ??
-      0;
     return [
       ...rows.map((row) => ({
         version: row.version,
@@ -72,7 +64,6 @@ export class PromptsService {
         isLive: row.isLive,
         createdByName: row.createdBy?.name ?? null,
         createdAt: row.createdAt.toISOString(),
-        replies: replies(row.version),
       })),
       {
         version: BUILT_IN_PROMPT_VERSION,
@@ -81,7 +72,6 @@ export class PromptsService {
         isLive: !rows.some((row) => row.isLive),
         createdByName: null,
         createdAt: null,
-        replies: replies(BUILT_IN_PROMPT_VERSION),
       },
     ];
   }

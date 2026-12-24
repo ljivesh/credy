@@ -7,7 +7,6 @@ import {
   promptVersionsSchema,
   tracePageSchema,
   traceSchema,
-  traceStatsSchema,
 } from '@credy/schemas';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -854,43 +853,10 @@ describe('POST /chat (e2e)', () => {
       expect(page.traces.every((t) => t.status === 'error')).toBe(true);
     });
 
-    it('filters by prompt version', async () => {
-      const page = tracePageSchema.parse(
-        (await asAdmin('/admin/traces?promptVersion=0').expect(200)).body
-      );
-      expect(page.traces.length).toBeGreaterThan(0);
-      expect(page.traces.every((t) => t.promptVersion === 0)).toBe(true);
-    });
-
-    it('totals the last week of replies', async () => {
-      const read = async () =>
-        traceStatsSchema.parse(
-          (await asAdmin('/admin/traces/stats').expect(200)).body
-        );
-      const before = await read();
-
-      // One turn per reply: the fake model counts turns across both posts.
-      llm.turns = [
-        [text('Hi.'), usage(100, 10)],
-        [new Error('provider is down')],
-      ];
-      await post(hello).expect(200);
-      await post(hello).expect(200);
-
-      const after = await read();
-      expect(after.days).toBe(7);
-      expect(after.total).toBe(before.total + 2);
-      expect(after.failed).toBe(before.failed + 1);
-      expect(after.inputTokens).toBe(before.inputTokens + 100);
-      expect(after.outputTokens).toBe(before.outputTokens + 10);
-      expect(after.averageDurationMs).not.toBeNull();
-    });
-
     it('is for admins only', async () => {
       const asUser = (path: string) =>
         request(app.getHttpServer()).get(path).set('Cookie', user.cookie);
       await asUser('/admin/traces').expect(403);
-      await asUser('/admin/traces/stats').expect(403);
       await asUser('/admin/traces/anything').expect(403);
       await request(app.getHttpServer()).get('/admin/traces').expect(401);
     });
@@ -899,7 +865,6 @@ describe('POST /chat (e2e)', () => {
       await asAdmin('/admin/traces/nope').expect(404);
       await asAdmin('/admin/traces?limit=0').expect(400);
       await asAdmin('/admin/traces?status=maybe').expect(400);
-      await asAdmin('/admin/traces?promptVersion=-1').expect(400);
     });
   });
 
@@ -1017,10 +982,6 @@ describe('POST /chat (e2e)', () => {
         orderBy: { startedAt: 'desc' },
       });
       expect(trace.promptVersion).toBe(version);
-      // And the version counts the reply it answered.
-      expect(
-        (await list()).find((v) => v.version === version)?.replies
-      ).toBe(1);
     });
 
     it('goes back to an older version, or to the built-in one', async () => {
