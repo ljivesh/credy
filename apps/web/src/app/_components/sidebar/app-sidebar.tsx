@@ -2,6 +2,7 @@
 
 import { isAdmin } from '@credy/schemas';
 import {
+  Activity01Icon,
   BankIcon,
   Calculator01Icon,
   FolderLibraryIcon,
@@ -58,6 +59,12 @@ const navAdmin = [
     title: 'Lenders',
     url: '/admin/lenders',
     icon: BankIcon as HugeiconsIcon,
+    items: [],
+  },
+  {
+    title: 'Traces',
+    url: '/admin/traces',
+    icon: Activity01Icon as HugeiconsIcon,
     items: [],
   },
 ];

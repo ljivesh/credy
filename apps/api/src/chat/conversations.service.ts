@@ -24,7 +24,11 @@ export const REPLAYED_TOOL_CALLS = 2;
 /** A conversation that is ready for the model to reply to. */
 export interface OpenConversation {
   id: string;
+  /** Who is asking. */
+  userId: string;
   title: string;
+  /** The new question. */
+  message: string;
   /** The stored turns, oldest first, ending with the new user message. */
   history: LlmMessage[];
 }
@@ -228,7 +232,9 @@ export class ConversationsService {
       });
       return {
         id: created.id,
+        userId,
         title,
+        message,
         history: [{ role: 'user', content: message }],
       };
     }
@@ -268,7 +274,7 @@ export class ConversationsService {
     const history = toModelHistory(stored);
     if (!isRetry) history.push({ role: 'user', content: message });
 
-    return { id: existing.id, title: existing.title, history };
+    return { id: existing.id, userId, title: existing.title, message, history };
   }
 
   /** Stores the assistant's reply, complete or cut short. */

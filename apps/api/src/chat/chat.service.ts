@@ -8,6 +8,9 @@ import {
   type ToolCallRecord,
 } from './conversations.service.js';
 import { LLM, type Llm, type LlmMessage, type LlmToolCall } from './llm.js';
+import { TraceRecorder, type TokenUsage } from '../traces/trace-recorder.js';
+// TracesService must be a real import, not `import type`: NestJS injects it.
+import { TracesService } from '../traces/traces.service.js';
 import { buildSystemPrompt } from './system-prompt.js';
 // ChatTools must be a real import, not `import type`: NestJS injects it.
 import { ChatTools } from './tools.js';
@@ -34,7 +37,8 @@ export class ChatService {
   constructor(
     @Inject(LLM) private readonly llm: Llm | null,
     private readonly tools: ChatTools,
-    private readonly conversations: ConversationsService
+    private readonly conversations: ConversationsService,
+    private readonly traces: TracesService
   ) {}
 
   /** False when no model is configured (no LLM_API_KEY / LLM_MODEL). */
@@ -50,7 +54,8 @@ export class ChatService {
    * answers without asking for a tool.
    *
    * Whatever was written is stored when the reply ends, however it ends:
-   * finished, failed half way, or stopped by the broker.
+   * finished, failed half way, or stopped by the broker. So is a trace of
+   * it: every model call and tool run, for the admin's trace pages.
    */
   async *reply(
     conversation: OpenConversation,
@@ -63,12 +68,23 @@ export class ChatService {
     // Every tool call with its arguments and result, for the logs.
     const record: ToolCallRecord[] = [];
 
+    const system = buildSystemPrompt(client);
+    const trace = new TraceRecorder({
+      userId: conversation.userId,
+      conversationId: conversation.id,
+      input: conversation.message,
+      system,
+      model: this.llm?.model ?? null,
+    });
+    let failure: unknown;
+
     try {
       for await (const event of this.run(
         conversation,
-        client,
+        system,
         signal,
-        record
+        record,
+        trace
       )) {
         if (event.type === 'delta') shown += event.text;
         if (event.type === 'tool') {
@@ -77,6 +93,9 @@ export class ChatService {
         }
         yield event;
       }
+    } catch (error) {
+      failure = error;
+      throw error;
     } finally {
       if (shown.trim() || record.length > 0) {
         await this.conversations.saveReply(
@@ -89,39 +108,76 @@ export class ChatService {
           record
         );
       }
+      // The broker leaving also ends the model call with an error; that is
+      // a stop, not a failure.
+      await this.traces.save(
+        signal.aborted
+          ? trace.finish('stopped', shown.trim())
+          : failure === undefined
+            ? trace.finish('ok', shown.trim())
+            : trace.finish('error', shown.trim(), failure)
+      );
     }
   }
 
-  /** The loop itself, without the storing. Adds each tool call to `record`. */
+  /**
+   * The loop itself, without the storing. Adds each tool call to `record`
+   * and each step to `trace`.
+   */
   private async *run(
     { history }: OpenConversation,
-    client: ClientInputs | undefined,
+    system: string,
     signal: AbortSignal,
-    record: ToolCallRecord[]
+    record: ToolCallRecord[],
+    trace: TraceRecorder
   ): AsyncGenerator<ChatEvent> {
     if (!this.llm) throw new Error('No language model is configured');
 
-    const system = buildSystemPrompt(client);
     // Grows during the loop with the model's tool calls and their results.
     const conversation: LlmMessage[] = [...history];
 
     for (let round = 0; round < MAX_ROUNDS; round++) {
       let text = '';
       const calls: LlmToolCall[] = [];
+      let usage: TokenUsage | null = null;
 
-      for await (const chunk of this.llm.streamTurn({
-        system,
-        messages: conversation,
-        tools: this.tools.definitions,
-        signal,
-      })) {
-        if (chunk.type === 'text') {
-          text += chunk.text;
-          yield { type: 'delta', text: chunk.text };
-        } else {
-          calls.push(chunk.call);
+      // A copy: `conversation` keeps growing after this round.
+      const generation = trace.generation([...conversation]);
+      try {
+        for await (const chunk of this.llm.streamTurn({
+          system,
+          messages: conversation,
+          tools: this.tools.definitions,
+          signal,
+        })) {
+          if (chunk.type === 'text') {
+            generation.firstToken();
+            text += chunk.text;
+            yield { type: 'delta', text: chunk.text };
+          } else if (chunk.type === 'tool_call') {
+            calls.push(chunk.call);
+          } else {
+            usage = {
+              inputTokens: chunk.inputTokens,
+              outputTokens: chunk.outputTokens,
+            };
+          }
         }
+      } catch (error) {
+        generation.fail(error);
+        throw error;
       }
+      generation.end(
+        {
+          text,
+          // Arguments parsed, so the trace shows JSON and not escaped text.
+          toolCalls: calls.map((call) => ({
+            ...call,
+            arguments: parsedOrRaw(call.arguments),
+          })),
+        },
+        usage
+      );
 
       // No tools asked for: that text was the answer.
       if (calls.length === 0) return;
@@ -140,16 +196,18 @@ export class ChatService {
           yield { type: 'tool', id: call.id, name: known, status: 'started' };
         }
 
-        const startedAt = performance.now();
+        const startedAt = new Date();
+        const startedTick = performance.now();
         const outcome = await this.tools.run(call.name, call.arguments);
-        record.push({
-          id: call.id,
+        const ran = {
           name: call.name,
           arguments: parsedOrRaw(call.arguments),
           result: parsedOrRaw(outcome.content),
           ok: outcome.ok,
-          durationMs: Math.round(performance.now() - startedAt),
-        });
+          durationMs: Math.round(performance.now() - startedTick),
+        };
+        record.push({ id: call.id, ...ran });
+        trace.tool({ ...ran, startedAt });
         conversation.push({
           role: 'tool',
           toolCallId: call.id,

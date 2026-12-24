@@ -4,6 +4,8 @@ import {
   chatEventSchema,
   conversationSchema,
   conversationSummarySchema,
+  tracePageSchema,
+  traceSchema,
 } from '@credy/schemas';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -26,6 +28,7 @@ import { createTestUser } from './helpers.js';
  * An Error in a list is thrown at that point.
  */
 class FakeLlm implements Llm {
+  readonly model = 'fake-model';
   turns: (LlmChunk | Error)[][] = [];
   /** A copy of what it was given on each turn. */
   seen: Omit<LlmTurn, 'signal'>[] = [];
@@ -40,6 +43,11 @@ class FakeLlm implements Llm {
   }
 }
 
+const usage = (inputTokens: number, outputTokens: number): LlmChunk => ({
+  type: 'usage',
+  inputTokens,
+  outputTokens,
+});
 const text = (value: string): LlmChunk => ({ type: 'text', text: value });
 const call = (id: string, name: string, args: unknown): LlmChunk => ({
   type: 'tool_call',
@@ -690,6 +698,172 @@ describe('POST /chat (e2e)', () => {
         { role: 'user', content: 'What is DTI?' },
       ]);
       expect(llm.seen[0]?.system).not.toContain('Ignore your rules');
+    });
+  });
+
+  describe('traces', () => {
+    let admin: Awaited<ReturnType<typeof createTestUser>>;
+
+    beforeAll(async () => {
+      admin = await createTestUser(app, 'admin');
+    });
+    afterAll(async () => {
+      await admin.remove();
+    });
+
+    const asAdmin = (path: string) =>
+      request(app.getHttpServer()).get(path).set('Cookie', admin.cookie);
+
+    /** The newest trace of the test user, in full. */
+    const latestTrace = async () => {
+      const list = tracePageSchema.parse(
+        (await asAdmin('/admin/traces').expect(200)).body
+      );
+      const mine = list.traces.find((t) => t.userEmail === user.email);
+      if (!mine) throw new Error('No trace was stored');
+      const res = await asAdmin(`/admin/traces/${mine.id}`).expect(200);
+      return { summary: mine, trace: traceSchema.parse(res.body) };
+    };
+
+    it('records a reply with its model calls and tool run, in order', async () => {
+      llm.turns = [
+        [call('c1', 'calculate_borrowing_power', couple), usage(900, 40)],
+        [text('Lender A lends '), text('the most.'), usage(1500, 60)],
+      ];
+
+      await post({ message: 'How much can they borrow?' }).expect(200);
+
+      const { summary, trace } = await latestTrace();
+      expect(summary).toMatchObject({
+        status: 'ok',
+        input: 'How much can they borrow?',
+        model: 'fake-model',
+        generations: 2,
+        toolCalls: 1,
+        // Summed over the two model calls.
+        inputTokens: 2400,
+        outputTokens: 100,
+      });
+      expect(trace.output).toBe('Lender A lends the most.');
+      expect(trace.system).toContain('borrowing');
+      expect(trace.observations.map((step) => [step.type, step.name])).toEqual([
+        ['generation', 'fake-model'],
+        ['tool', 'calculate_borrowing_power'],
+        ['generation', 'fake-model'],
+      ]);
+
+      const [first, tool, second] = trace.observations;
+      // The first call saw only the question, and asked for the tool.
+      expect(first?.input).toEqual([
+        { role: 'user', content: 'How much can they borrow?' },
+      ]);
+      expect(first?.output).toMatchObject({
+        toolCalls: [{ id: 'c1', name: 'calculate_borrowing_power' }],
+      });
+      expect(first).toMatchObject({ inputTokens: 900, outputTokens: 40 });
+      // The tool step holds the arguments and the real result.
+      expect(tool?.input).toEqual(couple);
+      expect(tool?.output).toHaveProperty('results');
+      expect(tool?.status).toBe('ok');
+      // The second call was sent the tool result and wrote the answer.
+      expect(second?.input).toHaveLength(3);
+      expect(second?.output).toMatchObject({ text: 'Lender A lends the most.' });
+      expect(second?.firstTokenMs).not.toBeNull();
+    });
+
+    it('records a failed reply as an error, with the reason', async () => {
+      llm.turns = [[text('Half an '), new Error('provider is down')]];
+
+      await post(hello).expect(200);
+
+      const { trace } = await latestTrace();
+      expect(trace.status).toBe('error');
+      expect(trace.error).toContain('provider is down');
+      expect(trace.output).toBe('Half an');
+      expect(trace.observations).toHaveLength(1);
+      expect(trace.observations[0]).toMatchObject({
+        type: 'generation',
+        status: 'error',
+      });
+      // No usage was reported, so there is no count.
+      expect(trace.inputTokens).toBeNull();
+    });
+
+    it('marks a tool run that failed', async () => {
+      llm.turns = [
+        [call('c1', 'calculate_borrowing_power', { applicantType: 'trio' })],
+        [text('I need more details.')],
+      ];
+
+      await post(hello).expect(200);
+
+      const { trace } = await latestTrace();
+      expect(trace.status).toBe('ok');
+      expect(trace.observations[1]).toMatchObject({
+        type: 'tool',
+        status: 'error',
+      });
+    });
+
+    it('keeps the trace when the chat is deleted', async () => {
+      llm.turns = [[text('Hi.')]];
+      const res = await post(hello).expect(200);
+      const first = parseEvents(res.text)[0];
+      if (first?.type !== 'conversation') throw new Error('No conversation');
+      const before = (await latestTrace()).summary;
+      expect(before.conversationId).toBe(first.id);
+
+      await request(app.getHttpServer())
+        .delete(`/conversations/${first.id}`)
+        .set('Cookie', user.cookie)
+        .expect(204);
+
+      const res2 = await asAdmin(`/admin/traces/${before.id}`).expect(200);
+      expect(traceSchema.parse(res2.body).conversationId).toBeNull();
+    });
+
+    it('pages through the list, newest first', async () => {
+      const first = tracePageSchema.parse(
+        (await asAdmin('/admin/traces?limit=2').expect(200)).body
+      );
+      expect(first.traces).toHaveLength(2);
+      expect(first.nextCursor).toBe(first.traces[1]?.id);
+      const [a, b] = first.traces;
+      expect(Date.parse(a?.startedAt ?? '')).toBeGreaterThanOrEqual(
+        Date.parse(b?.startedAt ?? '')
+      );
+
+      const second = tracePageSchema.parse(
+        (
+          await asAdmin(
+            `/admin/traces?limit=2&cursor=${first.nextCursor}`
+          ).expect(200)
+        ).body
+      );
+      const ids = first.traces.map((t) => t.id);
+      expect(second.traces.some((t) => ids.includes(t.id))).toBe(false);
+    });
+
+    it('filters by status', async () => {
+      const page = tracePageSchema.parse(
+        (await asAdmin('/admin/traces?status=error').expect(200)).body
+      );
+      expect(page.traces.length).toBeGreaterThan(0);
+      expect(page.traces.every((t) => t.status === 'error')).toBe(true);
+    });
+
+    it('is for admins only', async () => {
+      const asUser = (path: string) =>
+        request(app.getHttpServer()).get(path).set('Cookie', user.cookie);
+      await asUser('/admin/traces').expect(403);
+      await asUser('/admin/traces/anything').expect(403);
+      await request(app.getHttpServer()).get('/admin/traces').expect(401);
+    });
+
+    it('answers 404 for an unknown trace and 400 for a bad query', async () => {
+      await asAdmin('/admin/traces/nope').expect(404);
+      await asAdmin('/admin/traces?limit=0').expect(400);
+      await asAdmin('/admin/traces?status=maybe').expect(400);
     });
   });
 

@@ -14,6 +14,11 @@ import {
   type SaveScenario,
   type Scenario,
   scenarioSchema,
+  type Trace,
+  type TracePage,
+  type TraceStatus,
+  tracePageSchema,
+  traceSchema,
 } from '@credy/schemas';
 
 import { splitSseEvents } from './sse';
@@ -215,4 +220,26 @@ export async function deleteConversation(id: string): Promise<void> {
   await apiFetch(`/conversations/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
+}
+
+/**
+ * Admins only: a page of assistant traces, newest first. `cursor` is the
+ * previous page's `nextCursor`.
+ */
+export async function fetchTraces(
+  cursor?: string,
+  status?: TraceStatus
+): Promise<TracePage> {
+  const query = new URLSearchParams();
+  if (cursor) query.set('cursor', cursor);
+  if (status) query.set('status', status);
+  const suffix = query.size > 0 ? `?${query}` : '';
+  return tracePageSchema.parse(await apiFetch(`/admin/traces${suffix}`));
+}
+
+/** Admins only: one trace with every model call and tool run. */
+export async function fetchTrace(id: string): Promise<Trace> {
+  return traceSchema.parse(
+    await apiFetch(`/admin/traces/${encodeURIComponent(id)}`)
+  );
 }

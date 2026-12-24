@@ -32,6 +32,7 @@ model User {
   scenarios     Scenario[]
   conversations Conversation[]
   assistantUsage AssistantUsage[]
+  traces        Trace[]
 
   @@map("user")
 }
@@ -158,6 +159,7 @@ model Conversation {
   // Moved forward with every new message, to order the history list.
   updatedAt  DateTime  @updatedAt
   messages   ChatMessage[]
+  traces     Trace[]
 
   @@index([userId, updatedAt])
   @@index([scenarioId])
@@ -200,4 +202,65 @@ model AssistantUsage {
 
   @@id([userId, day])
   @@map("assistant_usage")
+}
+
+// One assistant reply, end to end: what was asked, what came back, how long
+// it took and what it cost in tokens. The steps inside it are observations.
+// For the admin's trace pages; never sent to the chat view.
+model Trace {
+  id             String        @id @default(nanoid())
+  userId         String
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Deleting the chat keeps the trace, for audit, and clears this.
+  conversationId String?
+  conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  // The broker's question and the text they were shown.
+  input          String
+  output         String
+  // "ok", "error" (the reply failed) or "stopped" (the broker left).
+  status         String
+  error          String?
+  // The model that answered, and the instructions it was given.
+  model          String?
+  system         String
+  // Summed over the model calls; null when the provider reports no usage.
+  inputTokens    Int?
+  outputTokens   Int?
+  startedAt      DateTime      @default(now())
+  durationMs     Int
+  observations   Observation[]
+
+  @@index([startedAt])
+  @@index([userId, startedAt])
+  @@map("trace")
+}
+
+// One step of a trace: a call to the model ("generation") or a tool run
+// ("tool"), in the order they happened.
+model Observation {
+  id           String   @id @default(nanoid())
+  traceId      String
+  trace        Trace    @relation(fields: [traceId], references: [id], onDelete: Cascade)
+  // Its place within the trace, from 0.
+  position     Int
+  // "generation" or "tool".
+  type         String
+  // The model's name, or the tool's as the model wrote it.
+  name         String
+  // "ok" or "error".
+  status       String
+  error        String?
+  // generation: the messages sent / the text and tool calls that came back.
+  // tool: the arguments / the result the model was given.
+  input        Json
+  output       Json
+  inputTokens  Int?
+  outputTokens Int?
+  // generation only: how long until the first text arrived.
+  firstTokenMs Int?
+  startedAt    DateTime
+  durationMs   Int
+
+  @@index([traceId, position])
+  @@map("observation")
 }

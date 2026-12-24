@@ -4,6 +4,7 @@ import { CalculatorModule } from '../calculator/calculator.module.js';
 // injection token at runtime.
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.js';
+import { TracesModule } from '../traces/traces.module.js';
 import { ChatController } from './chat.controller.js';
 import { ChatService } from './chat.service.js';
 import { ConversationsController } from './conversations.controller.js';
@@ -13,8 +14,9 @@ import { ChatTools } from './tools.js';
 import { UsageService } from './usage.service.js';
 
 @Module({
-  // For CalculatorService: the assistant's calculator tool runs it.
-  imports: [CalculatorModule],
+  // CalculatorService: the assistant's calculator tool runs it.
+  // TracesService: every reply is recorded as a trace.
+  imports: [CalculatorModule, TracesModule],
   controllers: [ChatController, ConversationsController],
   providers: [
     ChatService,

@@ -27,7 +27,9 @@ export interface LlmTool {
 /** What the model produces in one turn: text, and/or requests to run tools. */
 export type LlmChunk =
   | { type: 'text'; text: string }
-  | { type: 'tool_call'; call: LlmToolCall };
+  | { type: 'tool_call'; call: LlmToolCall }
+  /** Token counts for the turn, once, if the provider reports them. */
+  | { type: 'usage'; inputTokens: number; outputTokens: number };
 
 export interface LlmTurn {
   system: string;
@@ -42,6 +44,8 @@ export interface LlmTurn {
  * provider can change without touching the endpoint or the tools.
  */
 export interface Llm {
+  /** The model's name, for the traces. */
+  readonly model?: string;
   /**
    * Yields the turn as the model writes it: text piece by piece, and each
    * tool call once it is complete.
@@ -118,6 +122,10 @@ export class OpenAiLlm implements Llm {
     });
   }
 
+  get model(): string {
+    return this.config.model;
+  }
+
   async *streamTurn(turn: LlmTurn): AsyncIterable<LlmChunk> {
     try {
       yield* this.stream(turn);
@@ -136,6 +144,8 @@ export class OpenAiLlm implements Llm {
       {
         model: this.config.model,
         stream: true,
+        // Asks for one last chunk carrying the token counts.
+        stream_options: { include_usage: true },
         messages: [
           { role: 'system', content: system },
           ...messages.map(toOpenAiMessage),
@@ -159,6 +169,15 @@ export class OpenAiLlm implements Llm {
     const calls: LlmToolCall[] = [];
 
     for await (const chunk of stream) {
+      // The usage chunk comes last and has no choices.
+      if (chunk.usage) {
+        yield {
+          type: 'usage',
+          inputTokens: chunk.usage.prompt_tokens,
+          outputTokens: chunk.usage.completion_tokens,
+        };
+      }
+
       const delta = chunk.choices[0]?.delta;
       if (!delta) continue;
 

@@ -19,7 +19,7 @@ for the Full-Stack AI Engineer take-home assignment.
 | Saved scenarios | Done. Save, list, reopen, edit, rename, recalculate, delete |
 | AI assistant with tool calling | Done. Figures only come from the calculator tool |
 | Docker, CI, live URL | Done. See below |
-| Stretch: log every AI call | Partly. Each tool call's arguments, result and duration are stored; no screen, no token cost |
+| Stretch: log every AI call | Done. Every reply is traced: each model call and tool run with inputs, outputs, tokens and timing, on admin pages at `/admin/traces`. No dollar cost |
 | Stretch: admin screen to edit lenders | Not done. Admins get a read-only lender list |
 | Stretch: evaluation set, PDF export | Not done |
 
@@ -178,9 +178,11 @@ pnpm dev                  # web on http://localhost:3000, API on http://localhos
 - **Replies are not checked against tool results.** A model could still
   misquote a figure. Next: the evaluation set from the stretch goals, and
   a check that every dollar amount in a reply appears in a tool result.
-- **AI logging is partial.** Tool calls are stored with arguments, result
-  and duration. Prompt version, token counts and cost are not, and there
-  is no screen for it.
+- **Traces have no cost or prompt version yet.** Token counts are
+  recorded, but not turned into dollars, and the system prompt is stored
+  as text with each trace rather than as a named version. Traces are also
+  kept forever. Next: prompt versions, a price per model, and a retention
+  period.
 - **No admin editing of lenders.** The "rules changed, recalculate" notice
   works (covered by tests) but can only be triggered by changing the
   database by hand.
@@ -382,6 +384,18 @@ the calculator. `apps/api/src/chat/`.
   `openai` SDK, so any compatible provider works. It is set with
   `LLM_API_KEY`, `LLM_BASE_URL` and `LLM_MODEL` (developed against
   MiniMax). Without them the API still runs and `/chat` answers 503.
+- **Traces:** every reply is recorded as a trace: one row for the reply
+  (question, answer shown, status, model, token totals, duration) and one
+  observation per step, in order: each model call (messages sent, output,
+  tokens, time to first text) and each tool run (arguments, result). The
+  model is the same as Langfuse's trace / generation / span, cut down to
+  two Postgres tables. `TraceRecorder` collects the steps in memory and
+  `TracesService` stores them in one write when the reply ends, so tracing
+  adds no database work while streaming, and a trace that cannot be stored
+  is logged and dropped, never an error for the broker. Admins read them
+  at `/admin/traces` (`GET /admin/traces`, `GET /admin/traces/:id`,
+  admin-only: traces hold every user's prompts and client figures). A
+  trace outlives its chat: deleting the conversation only unlinks it.
 - **Daily limit:** each user may send `ASSISTANT_DAILY_LIMIT` messages
   per UTC day (default 50, 0 turns it off). `usage.service.ts` counts them
   in the `assistant_usage` table with one atomic upsert, before the
