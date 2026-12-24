@@ -7,6 +7,7 @@ import { validateEnv } from './config/env.js';
 import { HealthModule } from './health/health.module.js';
 import { LendersModule } from './lenders/lenders.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { PromptsModule } from './prompts/prompts.module.js';
 import { ScenariosModule } from './scenarios/scenarios.module.js';
 import { TracesModule } from './traces/traces.module.js';
 
@@ -19,6 +20,7 @@ import { TracesModule } from './traces/traces.module.js';
       validate: validateEnv,
     }),
     PrismaModule,
+    PromptsModule,
     AuthModule,
     CalculatorModule,
     ChatModule,

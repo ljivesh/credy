@@ -4,6 +4,7 @@ import {
   chatEventSchema,
   conversationSchema,
   conversationSummarySchema,
+  promptVersionsSchema,
   tracePageSchema,
   traceSchema,
 } from '@credy/schemas';
@@ -864,6 +865,166 @@ describe('POST /chat (e2e)', () => {
       await asAdmin('/admin/traces/nope').expect(404);
       await asAdmin('/admin/traces?limit=0').expect(400);
       await asAdmin('/admin/traces?status=maybe').expect(400);
+    });
+  });
+
+  describe('prompt versions', () => {
+    let admin: Awaited<ReturnType<typeof createTestUser>>;
+    const db = () => app.get(PrismaClient);
+    // These tests run against the shared database, so they put back the
+    // version that was live and remove the ones they saved.
+    let liveBefore: number | undefined;
+    const saved: number[] = [];
+
+    beforeAll(async () => {
+      admin = await createTestUser(app, 'admin');
+      liveBefore = (
+        await db().prompt.findFirst({
+          where: { name: 'assistant', isLive: true },
+        })
+      )?.version;
+      await db().prompt.updateMany({
+        where: { name: 'assistant' },
+        data: { isLive: false },
+      });
+    });
+    afterAll(async () => {
+      await db().prompt.deleteMany({
+        where: { name: 'assistant', version: { in: saved } },
+      });
+      if (liveBefore !== undefined) {
+        await db().prompt.updateMany({
+          where: { name: 'assistant', version: liveBefore },
+          data: { isLive: true },
+        });
+      }
+      await admin.remove();
+    });
+
+    const list = async () =>
+      promptVersionsSchema.parse(
+        (
+          await request(app.getHttpServer())
+            .get('/admin/prompt')
+            .set('Cookie', admin.cookie)
+            .expect(200)
+        ).body
+      );
+    const save = async (body: object, status = 201) => {
+      const res = await request(app.getHttpServer())
+        .post('/admin/prompt/versions')
+        .set('Cookie', admin.cookie)
+        .send(body)
+        .expect(status);
+      if (res.status === 201) {
+        const versions = promptVersionsSchema.parse(res.body);
+        saved.push(versions[0]?.version ?? -1);
+      }
+      return res;
+    };
+    const makeLive = (version: number) =>
+      request(app.getHttpServer())
+        .put('/admin/prompt/live')
+        .set('Cookie', admin.cookie)
+        .send({ version });
+    const live = async () => (await list()).filter((v) => v.isLive);
+
+    const CUSTOM =
+      'You are a test assistant for brokers. Always answer in one short sentence.';
+
+    it('starts on the built-in prompt, listed last as version 0', async () => {
+      const versions = await list();
+      expect(versions.at(-1)).toMatchObject({ version: 0, isLive: true });
+      expect(versions.at(-1)?.content).toContain('calculate_borrowing_power');
+
+      llm.turns = [[text('Hi.')]];
+      await post(hello).expect(200);
+      expect(llm.seen[0]?.system).toContain(versions.at(-1)?.content);
+    });
+
+    it('saves a version without changing what the assistant uses', async () => {
+      const before = (await list())[0]?.version ?? 0;
+
+      const res = await save({ content: CUSTOM, note: 'Shorter' });
+
+      const versions = promptVersionsSchema.parse(res.body);
+      expect(versions[0]).toMatchObject({
+        version: before + 1,
+        content: CUSTOM,
+        note: 'Shorter',
+        isLive: false,
+        createdByName: 'Api Test',
+      });
+      expect(await live()).toMatchObject([{ version: 0 }]);
+
+      llm.turns = [[text('Hi.')]];
+      await post(hello).expect(200);
+      expect(llm.seen[0]?.system).not.toContain(CUSTOM);
+    });
+
+    it('uses a version once it is live, keeps the client section, and records it on the trace', async () => {
+      const res = await save({ content: CUSTOM, makeLive: true });
+      const version = promptVersionsSchema.parse(res.body)[0]?.version;
+      expect(await live()).toMatchObject([{ version }]);
+
+      llm.turns = [[text('Hi.')]];
+      await post({ ...hello, client: couple }).expect(200);
+
+      const system = llm.seen[0]?.system ?? '';
+      expect(system.startsWith(CUSTOM)).toBe(true);
+      expect(system).not.toContain('How Credy works out borrowing power');
+      // Added in code, whatever the saved prompt says.
+      expect(system).toContain('## Client on screen');
+      expect(system).toContain('"netMonthlyIncome": 12800');
+
+      const trace = await db().trace.findFirstOrThrow({
+        where: { user: { email: user.email } },
+        orderBy: { startedAt: 'desc' },
+      });
+      expect(trace.promptVersion).toBe(version);
+    });
+
+    it('goes back to an older version, or to the built-in one', async () => {
+      const first = saved[0] ?? -1;
+
+      await makeLive(first).expect(200);
+      expect(await live()).toMatchObject([{ version: first }]);
+
+      await makeLive(0).expect(200);
+      expect(await live()).toMatchObject([{ version: 0 }]);
+
+      llm.turns = [[text('Hi.')]];
+      await post(hello).expect(200);
+      expect(llm.seen[0]?.system).toContain(
+        'How Credy works out borrowing power'
+      );
+    });
+
+    it('refuses bad input', async () => {
+      await save({ content: 'Too short.' }, 400);
+      await save({ content: 'x'.repeat(20_001) }, 400);
+      await save({ content: CUSTOM, note: 'n'.repeat(201) }, 400);
+      await makeLive(999_999).expect(404);
+      await makeLive(-1).expect(400);
+    });
+
+    it('is for admins only', async () => {
+      const server = app.getHttpServer();
+      await request(server)
+        .get('/admin/prompt')
+        .set('Cookie', user.cookie)
+        .expect(403);
+      await request(server)
+        .post('/admin/prompt/versions')
+        .set('Cookie', user.cookie)
+        .send({ content: CUSTOM, makeLive: true })
+        .expect(403);
+      await request(server)
+        .put('/admin/prompt/live')
+        .set('Cookie', user.cookie)
+        .send({ version: 0 })
+        .expect(403);
+      await request(server).get('/admin/prompt').expect(401);
     });
   });
 

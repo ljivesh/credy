@@ -8,6 +8,8 @@ import {
   type ToolCallRecord,
 } from './conversations.service.js';
 import { LLM, type Llm, type LlmMessage, type LlmToolCall } from './llm.js';
+// PromptsService must be a real import, not `import type`: NestJS injects it.
+import { PromptsService } from '../prompts/prompts.service.js';
 import { TraceRecorder, type TokenUsage } from '../traces/trace-recorder.js';
 // TracesService must be a real import, not `import type`: NestJS injects it.
 import { TracesService } from '../traces/traces.service.js';
@@ -38,7 +40,8 @@ export class ChatService {
     @Inject(LLM) private readonly llm: Llm | null,
     private readonly tools: ChatTools,
     private readonly conversations: ConversationsService,
-    private readonly traces: TracesService
+    private readonly traces: TracesService,
+    private readonly prompts: PromptsService
   ) {}
 
   /** False when no model is configured (no LLM_API_KEY / LLM_MODEL). */
@@ -68,8 +71,11 @@ export class ChatService {
     // Every tool call with its arguments and result, for the logs.
     const record: ToolCallRecord[] = [];
 
-    const system = buildSystemPrompt(client);
+    // The version an admin has made live, or the built-in one.
+    const prompt = await this.prompts.live();
+    const system = buildSystemPrompt(prompt.content, client);
     const trace = new TraceRecorder({
+      promptVersion: prompt.version,
       userId: conversation.userId,
       conversationId: conversation.id,
       input: conversation.message,

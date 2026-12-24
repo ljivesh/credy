@@ -33,6 +33,7 @@ model User {
   conversations Conversation[]
   assistantUsage AssistantUsage[]
   traces        Trace[]
+  prompts       Prompt[]
 
   @@map("user")
 }
@@ -223,6 +224,8 @@ model Trace {
   // The model that answered, and the instructions it was given.
   model          String?
   system         String
+  // Which version of the assistant prompt was live; 0 is the built-in one.
+  promptVersion  Int           @default(0)
   // Summed over the model calls; null when the provider reports no usage.
   inputTokens    Int?
   outputTokens   Int?
@@ -263,4 +266,25 @@ model Observation {
 
   @@index([traceId, position])
   @@map("observation")
+}
+
+// A version of the assistant's instructions. Versions are never edited:
+// a change is a new row with the next number. One version at most is live;
+// when none is, the built-in prompt in the API's code is used.
+model Prompt {
+  id          String   @id @default(nanoid())
+  // Which prompt this is a version of. Only "assistant" exists today.
+  name        String
+  // 1, 2, 3... within the name.
+  version     Int
+  content     String
+  // What changed and why, like a commit message.
+  note        String?
+  isLive      Boolean  @default(false)
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+
+  @@unique([name, version])
+  @@map("prompt")
 }

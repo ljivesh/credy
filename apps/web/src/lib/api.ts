@@ -6,11 +6,14 @@ import {
   type ClientInputs,
   type Conversation,
   type ConversationSummary,
+  type CreatePromptVersion,
   chatEventSchema,
   conversationSchema,
   conversationSummarySchema,
   type Lender,
   lenderSchema,
+  type PromptVersion,
+  promptVersionsSchema,
   type SaveScenario,
   type Scenario,
   scenarioSchema,
@@ -242,4 +245,31 @@ export async function fetchTrace(id: string): Promise<Trace> {
   return traceSchema.parse(
     await apiFetch(`/admin/traces/${encodeURIComponent(id)}`)
   );
+}
+
+/** Admins only: every version of the assistant's instructions. */
+export async function fetchPromptVersions(): Promise<PromptVersion[]> {
+  return promptVersionsSchema.parse(await apiFetch('/admin/prompt'));
+}
+
+/** Admins only: saves a new version. Returns the updated list. */
+export async function createPromptVersion(
+  body: CreatePromptVersion
+): Promise<PromptVersion[]> {
+  const saved = await apiFetch('/admin/prompt/versions', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  return promptVersionsSchema.parse(saved);
+}
+
+/** Admins only: switches the assistant to a version (0 = built in). */
+export async function setLivePromptVersion(
+  version: number
+): Promise<PromptVersion[]> {
+  const saved = await apiFetch('/admin/prompt/live', {
+    method: 'PUT',
+    body: JSON.stringify({ version }),
+  });
+  return promptVersionsSchema.parse(saved);
 }

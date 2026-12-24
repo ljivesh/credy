@@ -184,7 +184,14 @@ export function TraceDetail({ id }: { id: string }) {
               label="Steps"
               value={`${trace.generations} model · ${trace.toolCalls} tool`}
             />
-            <Stat label="Model" value={trace.model ?? '—'} />
+            <Stat
+              label="Model · prompt"
+              value={`${trace.model ?? '—'} · ${
+                trace.promptVersion === 0
+                  ? 'built-in'
+                  : `v${trace.promptVersion}`
+              }`}
+            />
           </div>
 
           {trace.error && <Block label="Error" value={trace.error} />}

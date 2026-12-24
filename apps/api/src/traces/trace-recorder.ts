@@ -31,6 +31,7 @@ export interface RecordedTrace {
   error: string | null;
   model: string | null;
   system: string;
+  promptVersion: number;
   inputTokens: number | null;
   outputTokens: number | null;
   startedAt: Date;
@@ -68,6 +69,8 @@ export class TraceRecorder {
       /** The broker's question. */
       input: string;
       system: string;
+      /** Which prompt version `system` was built from. */
+      promptVersion: number;
       model: string | null;
     }
   ) {}

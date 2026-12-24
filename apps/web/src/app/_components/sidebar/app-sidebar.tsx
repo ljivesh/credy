@@ -5,6 +5,7 @@ import {
   Activity01Icon,
   BankIcon,
   Calculator01Icon,
+  File01Icon,
   FolderLibraryIcon,
   Home02Icon,
   type HugeiconsIcon,
@@ -65,6 +66,12 @@ const navAdmin = [
     title: 'Traces',
     url: '/admin/traces',
     icon: Activity01Icon as HugeiconsIcon,
+    items: [],
+  },
+  {
+    title: 'Prompt',
+    url: '/admin/prompt',
+    icon: File01Icon as HugeiconsIcon,
     items: [],
   },
 ];

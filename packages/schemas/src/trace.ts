@@ -40,6 +40,8 @@ export const traceSummarySchema = z.object({
   /** The broker's question. */
   input: z.string(),
   model: z.string().nullable(),
+  /** The assistant prompt version that was live; 0 is the built-in one. */
+  promptVersion: z.number().int(),
   inputTokens: z.number().int().nullable(),
   outputTokens: z.number().int().nullable(),
   /** How many times the model was called, and how many tools ran. */

@@ -20,6 +20,7 @@ for the Full-Stack AI Engineer take-home assignment.
 | AI assistant with tool calling | Done. Figures only come from the calculator tool |
 | Docker, CI, live URL | Done. See below |
 | Stretch: log every AI call | Done. Every reply is traced: each model call and tool run with inputs, outputs, tokens and timing, on admin pages at `/admin/traces`. No dollar cost |
+| Extra: prompt management | Done. Versioned assistant prompt with one live version and rollback, at `/admin/prompt` |
 | Stretch: admin screen to edit lenders | Not done. Admins get a read-only lender list |
 | Stretch: evaluation set, PDF export | Not done |
 
@@ -178,11 +179,12 @@ pnpm dev                  # web on http://localhost:3000, API on http://localhos
 - **Replies are not checked against tool results.** A model could still
   misquote a figure. Next: the evaluation set from the stretch goals, and
   a check that every dollar amount in a reply appears in a tool result.
-- **Traces have no cost or prompt version yet.** Token counts are
-  recorded, but not turned into dollars, and the system prompt is stored
-  as text with each trace rather than as a named version. Traces are also
-  kept forever. Next: prompt versions, a price per model, and a retention
-  period.
+- **Traces have no cost, and are kept forever.** Token counts are
+  recorded but not turned into dollars. Next: a price per model and a
+  retention period.
+- **A prompt change is not tested before it goes live.** An admin can make
+  any version live at once. Next: run the evaluation set against a
+  version first, and compare versions by their traces.
 - **No admin editing of lenders.** The "rules changed, recalculate" notice
   works (covered by tests) but can only be triggered by changing the
   database by hand.
@@ -396,6 +398,17 @@ the calculator. `apps/api/src/chat/`.
   at `/admin/traces` (`GET /admin/traces`, `GET /admin/traces/:id`,
   admin-only: traces hold every user's prompts and client figures). A
   trace outlives its chat: deleting the conversation only unlinks it.
+- **Prompt versions:** the assistant's instructions are versioned the way
+  Langfuse does it, cut down to one table. A saved version is never
+  edited; a change is a new row with the next number and an optional note,
+  and exactly one version is live. Admins edit, save and switch versions
+  at `/admin/prompt` (`GET /admin/prompt`, `POST /admin/prompt/versions`,
+  `PUT /admin/prompt/live`). Version 0 is the prompt in the code
+  (`system-prompt.ts`): it is used when nothing else is live or the table
+  cannot be read, so a bad edit is undone by making it live again. The
+  section about the client on screen is added in code after the stored
+  text, so an edit cannot remove it. Each trace records which version
+  answered.
 - **Daily limit:** each user may send `ASSISTANT_DAILY_LIMIT` messages
   per UTC day (default 50, 0 turns it off). `usage.service.ts` counts them
   in the `assistant_usage` table with one atomic upsert, before the
