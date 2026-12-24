@@ -31,6 +31,7 @@ model User {
   accounts      Account[]
   scenarios     Scenario[]
   conversations Conversation[]
+  assistantUsage AssistantUsage[]
 
   @@map("user")
 }
@@ -185,4 +186,18 @@ model ChatMessage {
 
   @@index([conversationId, position])
   @@map("chat_message")
+}
+
+// How many assistant messages a user has sent on one day, for the daily
+// limit. Kept apart from the messages so deleting a chat does not give the
+// allowance back.
+model AssistantUsage {
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // The UTC date, as YYYY-MM-DD.
+  day    String
+  count  Int    @default(0)
+
+  @@id([userId, day])
+  @@map("assistant_usage")
 }

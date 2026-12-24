@@ -10,6 +10,7 @@ import { ConversationsController } from './conversations.controller.js';
 import { ConversationsService } from './conversations.service.js';
 import { LLM, type Llm, OpenAiLlm } from './llm.js';
 import { ChatTools } from './tools.js';
+import { UsageService } from './usage.service.js';
 
 @Module({
   // For CalculatorService: the assistant's calculator tool runs it.
@@ -19,6 +20,7 @@ import { ChatTools } from './tools.js';
     ChatService,
     ChatTools,
     ConversationsService,
+    UsageService,
     {
       provide: LLM,
       inject: [ConfigService],

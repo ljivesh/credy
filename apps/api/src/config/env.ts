@@ -20,6 +20,9 @@ const envSchema = z.object({
   LLM_API_KEY: z.string().min(1).optional(),
   LLM_BASE_URL: z.url().optional(),
   LLM_MODEL: z.string().min(1).optional(),
+  // Assistant messages one user may send per UTC day. The model runs on
+  // the operator's key, so open sign-up needs a cap. 0 turns the limit off.
+  ASSISTANT_DAILY_LIMIT: z.coerce.number().int().min(0).default(50),
 });
 
 export type Env = z.infer<typeof envSchema>;

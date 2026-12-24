@@ -17,6 +17,7 @@ import {
   type LlmChunk,
   type LlmTurn,
 } from '../src/chat/llm.js';
+import { usageDay } from '../src/chat/usage.service.js';
 import { createTestUser } from './helpers.js';
 
 /**
@@ -689,6 +690,73 @@ describe('POST /chat (e2e)', () => {
         { role: 'user', content: 'What is DTI?' },
       ]);
       expect(llm.seen[0]?.system).not.toContain('Ignore your rules');
+    });
+  });
+
+  describe('the daily message limit', () => {
+    const db = () => app.get(PrismaClient);
+    const usageKey = async () => {
+      const { id } = await db().user.findUniqueOrThrow({
+        where: { email: user.email },
+        select: { id: true },
+      });
+      return { userId_day: { userId: id, day: usageDay(new Date()) } };
+    };
+    const used = async () =>
+      (await db().assistantUsage.findUnique({ where: await usageKey() }))
+        ?.count ?? 0;
+    const setUsed = async (count: number) => {
+      const where = await usageKey();
+      await db().assistantUsage.upsert({
+        where,
+        create: { ...where.userId_day, count },
+        update: { count },
+      });
+    };
+
+    // The default: no ASSISTANT_DAILY_LIMIT is set in the tests.
+    const LIMIT = 50;
+
+    it('counts each message', async () => {
+      const before = await used();
+      llm.turns = [[text('Hi.')]];
+
+      await post(hello).expect(200);
+
+      expect(await used()).toBe(before + 1);
+    });
+
+    it('allows the last message of the day', async () => {
+      await setUsed(LIMIT - 1);
+      llm.turns = [[text('Hi.')]];
+
+      await post(hello).expect(200);
+    });
+
+    it('refuses the next one with 429, without storing it or calling the model', async () => {
+      await setUsed(LIMIT);
+      const chats = await db().conversation.count();
+
+      const res = await post(hello).expect(429);
+
+      expect(res.body.message).toContain(`${LIMIT} assistant messages`);
+      expect(llm.seen).toHaveLength(0);
+      expect(await db().conversation.count()).toBe(chats);
+    });
+
+    it('does not give messages back when a chat is deleted', async () => {
+      await setUsed(0);
+      llm.turns = [[text('Hi.')]];
+      const res = await post(hello).expect(200);
+      const first = parseEvents(res.text)[0];
+      if (first?.type !== 'conversation') throw new Error('No conversation');
+
+      await request(app.getHttpServer())
+        .delete(`/conversations/${first.id}`)
+        .set('Cookie', user.cookie)
+        .expect(204);
+
+      expect(await used()).toBe(1);
     });
   });
 });

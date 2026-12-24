@@ -15,10 +15,11 @@ import type { Response } from 'express';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import type { AuthUser } from '../auth/auth.js';
 import { CurrentUser } from '../auth/decorators.js';
-// ChatService and ConversationsService must be real imports, not
+// ChatService, ConversationsService and UsageService must be real imports, not
 // `import type`: NestJS injects them.
 import { ChatService } from './chat.service.js';
 import { ConversationsService } from './conversations.service.js';
+import { UsageService } from './usage.service.js';
 
 @Controller('chat')
 export class ChatController {
@@ -26,7 +27,8 @@ export class ChatController {
 
   constructor(
     private readonly chat: ChatService,
-    private readonly conversations: ConversationsService
+    private readonly conversations: ConversationsService,
+    private readonly usage: UsageService
   ) {}
 
   /**
@@ -39,8 +41,8 @@ export class ChatController {
    * id back as `conversationId` to continue the same conversation.
    *
    * Problems found before the stream starts (not signed in, bad body, an
-   * unknown conversation, no model configured) are ordinary JSON error
-   * responses.
+   * unknown conversation, no model configured, today's message allowance
+   * used up) are ordinary JSON error responses.
    */
   @Post()
   async reply(
@@ -52,6 +54,9 @@ export class ChatController {
     if (!this.chat.isConfigured) {
       throw new ServiceUnavailableException('The assistant is not set up');
     }
+
+    // A 429 once today's allowance is gone, before anything is stored.
+    await this.usage.take(user.id);
 
     // Stores the question. A conversation that is not the caller's is a
     // 404 here, before any streaming starts.

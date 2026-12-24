@@ -61,8 +61,9 @@ function errorMessage(error: unknown): string {
     if (error.status === 401) return 'You have been signed out. Sign in again.';
     if (error.status === 503) return 'The assistant is not set up yet.';
     if (error.status === 404) return 'This conversation no longer exists.';
-    // 200: an error event from inside the stream, already worded for people.
-    if (error.status === 200) return error.message;
+    // 200: an error event from inside the stream. 429: the daily message
+    // limit. Both are already worded for people.
+    if (error.status === 200 || error.status === 429) return error.message;
   }
   return 'The assistant could not answer. Try again.';
 }

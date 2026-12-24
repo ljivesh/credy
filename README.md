@@ -170,8 +170,11 @@ pnpm dev                  # web on http://localhost:3000, API on http://localhos
 
 ## Known gaps and what I would do next
 
-- **No limit on assistant use.** Sign-up is open and every user can call
-  the model on my key. Next: a per-user daily limit.
+- **The assistant limit is per user, not per site.** Each user gets
+  `ASSISTANT_DAILY_LIMIT` messages a day (50 by default, counted in the
+  database so deleting a chat does not give them back). Sign-up is still
+  open, so many accounts could still add up. Next: a site-wide daily cap
+  or email verification.
 - **Replies are not checked against tool results.** A model could still
   misquote a figure. Next: the evaluation set from the stretch goals, and
   a check that every dollar amount in a reply appears in a tool result.
@@ -379,6 +382,11 @@ the calculator. `apps/api/src/chat/`.
   `openai` SDK, so any compatible provider works. It is set with
   `LLM_API_KEY`, `LLM_BASE_URL` and `LLM_MODEL` (developed against
   MiniMax). Without them the API still runs and `/chat` answers 503.
+- **Daily limit:** each user may send `ASSISTANT_DAILY_LIMIT` messages
+  per UTC day (default 50, 0 turns it off). `usage.service.ts` counts them
+  in the `assistant_usage` table with one atomic upsert, before the
+  question is stored or the model is called; past the limit `/chat`
+  answers 429 and the panel shows the message.
 - **One seam:** `llm.ts` defines a small `Llm` interface: one model turn
   in, text and tool calls out. `OpenAiLlm` implements it, including
   putting together tool calls that arrive in pieces. Tests inject a fake,
