@@ -17,7 +17,13 @@ import {
   SidebarMenuItem,
   SidebarMenuSub,
   SidebarMenuSubItem,
+  useSidebar,
 } from '@/app/_components/ui/sidebar';
+
+/** True on the page itself and on the pages under it (a trace, say). */
+function isOn(pathname: string, url: string): boolean {
+  return pathname === url || pathname.startsWith(`${url}/`);
+}
 
 export function NavMain({
   items,
@@ -38,6 +44,9 @@ export function NavMain({
   label?: string;
 }) {
   const pathname = usePathname();
+  const { state, isMobile } = useSidebar();
+  // Narrowed to icons, there is no room for sub-items.
+  const iconsOnly = state === 'collapsed' && !isMobile;
   const [activeItem, setActiveItem] = useState<string>(pathname);
 
   useEffect(() => {
@@ -52,8 +61,13 @@ export function NavMain({
         </SidebarGroupLabel>
         <SidebarMenu className="text-sidebar-primary-foreground">
           {items.map((item) =>
-            item.items?.length ? (
-              <Collapsible key={item.title} className="group/collapsible">
+            item.items?.length && !iconsOnly ? (
+              <Collapsible
+                key={item.title}
+                // Starts open; the broker can fold it away.
+                defaultOpen
+                className="group/collapsible"
+              >
                 <SidebarMenuItem>
                   <CollapsibleTrigger asChild>
                     <SidebarMenuButton
@@ -79,7 +93,7 @@ export function NavMain({
                           <SidebarMenuButton
                             asChild
                             tooltip={subItem.title}
-                            isActive={activeItem === subItem.url}
+                            isActive={isOn(activeItem, subItem.url)}
                             onClick={() => setActiveItem(subItem.url)}
                             className="text-sidebar-primary-foreground hover:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"
                           >
@@ -104,7 +118,11 @@ export function NavMain({
               <SidebarMenuItem key={item.title}>
                 <SidebarMenuButton
                   asChild
-                  isActive={activeItem === item.url}
+                  isActive={
+                    item.items?.length
+                      ? item.items.some((sub) => isOn(activeItem, sub.url))
+                      : isOn(activeItem, item.url)
+                  }
                   tooltip={item.title}
                   onClick={() => setActiveItem(item.url)}
                   className="text-sidebar-primary-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"

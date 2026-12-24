@@ -2,14 +2,13 @@
 
 import { isAdmin } from '@credy/schemas';
 import {
-  Activity01Icon,
   BankIcon,
   Calculator01Icon,
-  File01Icon,
   FolderLibraryIcon,
   Home02Icon,
   type HugeiconsIcon,
   Settings02Icon,
+  SparklesIcon,
 } from 'hugeicons-react';
 import type React from 'react';
 import { useEffect, useState } from 'react';
@@ -63,16 +62,14 @@ const navAdmin = [
     items: [],
   },
   {
-    title: 'Traces',
+    title: 'AI management',
+    // Where the icon leads when the sidebar is narrowed to icons.
     url: '/admin/traces',
-    icon: Activity01Icon as HugeiconsIcon,
-    items: [],
-  },
-  {
-    title: 'Prompt',
-    url: '/admin/prompt',
-    icon: File01Icon as HugeiconsIcon,
-    items: [],
+    icon: SparklesIcon as HugeiconsIcon,
+    items: [
+      { title: 'Traces', url: '/admin/traces' },
+      { title: 'Prompt', url: '/admin/prompt' },
+    ],
   },
 ];
 

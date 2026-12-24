@@ -2,12 +2,18 @@ import type { TraceStatus } from '@credy/schemas';
 import { cn } from '@/lib/utils';
 
 const styles: Record<TraceStatus, string> = {
-  ok: 'border-primary/40 text-primary',
-  error: 'border-red-400/60 text-red-500 dark:text-red-400',
-  stopped: 'border-amber-500/50 text-amber-600 dark:text-amber-500',
+  ok: 'bg-primary/10 text-primary',
+  error: 'bg-red-500/10 text-red-600 dark:text-red-400',
+  stopped: 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
 };
 
-const labels: Record<TraceStatus, string> = {
+export const statusDot: Record<TraceStatus, string> = {
+  ok: 'bg-primary',
+  error: 'bg-red-500',
+  stopped: 'bg-amber-500',
+};
+
+export const statusLabel: Record<TraceStatus, string> = {
   ok: 'OK',
   error: 'Failed',
   stopped: 'Stopped',
@@ -17,11 +23,15 @@ export function StatusBadge({ status }: { status: TraceStatus }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-md border px-2 py-0.5 font-medium text-xs',
+        'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-medium text-xs',
         styles[status]
       )}
     >
-      {labels[status]}
+      <span
+        aria-hidden
+        className={cn('size-1.5 rounded-full', statusDot[status])}
+      />
+      {statusLabel[status]}
     </span>
   );
 }

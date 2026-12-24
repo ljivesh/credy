@@ -395,7 +395,7 @@ the calculator. `apps/api/src/chat/`.
   `TracesService` stores them in one write when the reply ends, so tracing
   adds no database work while streaming, and a trace that cannot be stored
   is logged and dropped, never an error for the broker. Admins read them
-  at `/admin/traces` (`GET /admin/traces`, `GET /admin/traces/:id`,
+  at `/admin/traces` (`GET /admin/traces`, `GET /admin/traces/stats`, `GET /admin/traces/:id`,
   admin-only: traces hold every user's prompts and client figures). A
   trace outlives its chat: deleting the conversation only unlinks it.
 - **Prompt versions:** the assistant's instructions are versioned the way

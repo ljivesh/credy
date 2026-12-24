@@ -20,6 +20,8 @@ export const promptVersionSchema = z.object({
   createdByName: z.string().nullable(),
   /** Null for the built-in prompt. */
   createdAt: z.iso.datetime().nullable(),
+  /** How many assistant replies were answered with this version. */
+  replies: z.number().int(),
 });
 export type PromptVersion = z.infer<typeof promptVersionSchema>;
 
