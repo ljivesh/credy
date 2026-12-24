@@ -42,10 +42,7 @@ export function AssistantBar() {
         onSubmit={onSubmit}
         className="pointer-events-auto flex w-full max-w-xl items-center gap-2 rounded-full border bg-card/95 py-1.5 pr-1.5 pl-4 shadow-black/20 shadow-lg backdrop-blur transition-colors focus-within:border-primary/60"
       >
-        <Sparkles
-          aria-hidden
-          className="size-4 shrink-0 text-primary dark:text-blue-400"
-        />
+        <Sparkles aria-hidden className="size-4 shrink-0 text-primary" />
         <input
           value={draft}
           onChange={(event) => setDraft(event.target.value)}

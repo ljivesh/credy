@@ -45,7 +45,7 @@ const INITIAL_COMPONENTS: Partial<Components> = {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-primary underline underline-offset-2 dark:text-blue-400"
+      className="text-primary underline underline-offset-2"
     >
       {children}
     </a>

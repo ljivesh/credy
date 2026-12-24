@@ -5,7 +5,7 @@ export default function Loading() {
         <svg
           aria-label="Content is loading, please wait"
           fill="none"
-          className="h-8 w-8 animate-spin text-blue-500"
+          className="h-8 w-8 animate-spin text-primary"
           viewBox="0 0 32 32"
           xmlns="http://www.w3.org/2000/svg"
         >

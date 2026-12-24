@@ -79,10 +79,7 @@ function LenderCard({
           </Badge>
         )}
         {isRunnerUp && (
-          <Badge
-            variant="outline"
-            className="border-primary/50 text-primary dark:text-blue-400"
-          >
+          <Badge variant="outline" className="border-primary/50 text-primary">
             {PLACES[index] ?? 'Same amount'}
           </Badge>
         )}
@@ -156,8 +153,7 @@ function BreakdownRow({
           key={result.lenderId}
           className={cn(
             'text-right tabular-nums',
-            emphasise?.(result) &&
-              'font-semibold text-primary dark:text-blue-400'
+            emphasise?.(result) && 'font-semibold text-primary'
           )}
         >
           {value(result)}

@@ -96,10 +96,7 @@ export function AssistantPanel() {
     >
       <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b px-4">
         <h2 className="flex items-center gap-2 font-semibold">
-          <Sparkles
-            aria-hidden
-            className="size-4 text-primary dark:text-blue-400"
-          />
+          <Sparkles aria-hidden className="size-4 text-primary" />
           {view === 'history' ? 'Past conversations' : 'Assistant'}
         </h2>
         <div className="flex items-center gap-1">
