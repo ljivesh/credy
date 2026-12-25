@@ -24,6 +24,25 @@ for the Full-Stack AI Engineer take-home assignment.
 | Stretch: admin screen to edit lenders | Not done. Admins get a read-only lender list |
 | Stretch: evaluation set, PDF export | Not done |
 
+### Admin pages (not visible to a normal account)
+
+New accounts on the live site are normal users, so the sidebar's Admin
+group (Lenders, and AI management with Traces and Prompt) is hidden and
+`/admin/*` answers "not found". To see these pages, run the project with Docker
+and use the "Make yourself admin" command below. This is what they show:
+
+**A trace** (`/admin/traces/:id`): one assistant reply, with each model
+call and tool run in order, its tokens and timing. Each step opens to show
+its input and output.
+
+![A trace: question, answer and the three steps behind it](docs/trace.jpg)
+
+**The assistant prompt** (`/admin/prompt`): saved versions on the left,
+the editor on the right. Saving adds a version; any version can be made
+live or rolled back to.
+
+![The prompt page showing the built-in prompt as live](docs/prompt.jpg)
+
 ## Layout
 
 ```
