@@ -65,3 +65,22 @@ export const lenderSchema = lenderRulesSchema.extend({
 });
 
 export type Lender = z.infer<typeof lenderSchema>;
+
+/**
+ * What an admin sends to add a lender or replace one's rules. An inactive
+ * lender is kept but left out of new calculations.
+ */
+export const saveLenderSchema = lenderRulesSchema.extend({
+  active: z.boolean({ error: 'Active must be true or false' }).default(true),
+});
+
+export type SaveLender = z.infer<typeof saveLenderSchema>;
+
+/** A lender as admins see it: also whether it is in use, and its last edit. */
+export const adminLenderSchema = lenderSchema.extend({
+  active: z.boolean(),
+  /** ISO 8601 time of the last change to its rules. */
+  updatedAt: z.string(),
+});
+
+export type AdminLender = z.infer<typeof adminLenderSchema>;

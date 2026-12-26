@@ -70,7 +70,10 @@ export class ChatTools {
     }
 
     if (name === 'get_lender_rules') {
-      const rows = await this.db.lender.findMany({ orderBy: { name: 'asc' } });
+      const rows = await this.db.lender.findMany({
+        where: { active: true },
+        orderBy: { name: 'asc' },
+      });
       return success({ lenders: rows.map(toLender) });
     }
 

@@ -1,4 +1,6 @@
 import {
+  type AdminLender,
+  adminLenderSchema,
   type BorrowingPower,
   borrowingPowerSchema,
   type ChatEvent,
@@ -14,6 +16,7 @@ import {
   lenderSchema,
   type PromptVersion,
   promptVersionsSchema,
+  type SaveLender,
   type SaveScenario,
   type Scenario,
   scenarioSchema,
@@ -272,4 +275,30 @@ export async function setLivePromptVersion(
     body: JSON.stringify({ version }),
   });
   return promptVersionsSchema.parse(saved);
+}
+
+/** Admins only: every lender, inactive ones too. */
+export async function fetchAdminLenders(): Promise<AdminLender[]> {
+  return adminLenderSchema.array().parse(await apiFetch('/admin/lenders'));
+}
+
+/** Admins only: adds a lender. */
+export async function createLender(body: SaveLender): Promise<AdminLender> {
+  const saved = await apiFetch('/admin/lenders', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  return adminLenderSchema.parse(saved);
+}
+
+/** Admins only: replaces a lender's rules, or switches it on or off. */
+export async function updateLender(
+  id: string,
+  body: SaveLender
+): Promise<AdminLender> {
+  const saved = await apiFetch(`/admin/lenders/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+  return adminLenderSchema.parse(saved);
 }

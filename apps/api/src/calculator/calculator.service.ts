@@ -13,9 +13,9 @@ import { compareLenders } from './calculator.js';
 export class CalculatorService {
   constructor(private readonly db: PrismaClient) {}
 
-  /** How much every lender will lend this client. Inputs must be validated. */
+  /** How much every active lender will lend this client. Inputs must be validated. */
   async calculate(inputs: ClientInputs): Promise<BorrowingPower> {
-    const rows = await this.db.lender.findMany();
+    const rows = await this.db.lender.findMany({ where: { active: true } });
     return compareLenders(inputs, rows.map(toLender));
   }
 }

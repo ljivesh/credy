@@ -108,7 +108,12 @@ export class ScenariosService {
   }
 
   private lenderStamps(): Promise<LenderStamp[]> {
-    return this.db.lender.findMany({ select: { id: true, updatedAt: true } });
+    // Only the lenders a new calculation would use. Switching one off or
+    // on changes that set, which also makes saved results out of date.
+    return this.db.lender.findMany({
+      where: { active: true },
+      select: { id: true, updatedAt: true },
+    });
   }
 }
 

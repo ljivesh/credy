@@ -1,17 +1,15 @@
-// PrismaClient must be a real import, not `import type`: NestJS reads the
-// constructor's parameter types at runtime to inject dependencies.
-import { PrismaClient, toLender } from '@credy/db';
 import type { Lender } from '@credy/schemas';
 import { Controller, Get } from '@nestjs/common';
+// LendersService must be a real import, not `import type`: NestJS injects it.
+import { LendersService } from './lenders.service.js';
 
 @Controller('lenders')
 export class LendersController {
-  constructor(private readonly db: PrismaClient) {}
+  constructor(private readonly lenders: LendersService) {}
 
-  /** Every lender and its rules, sorted by name. */
+  /** The lenders in use and their rules, sorted by name. */
   @Get()
-  async list(): Promise<Lender[]> {
-    const rows = await this.db.lender.findMany({ orderBy: { name: 'asc' } });
-    return rows.map(toLender);
+  list(): Promise<Lender[]> {
+    return this.lenders.listActive();
   }
 }

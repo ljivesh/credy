@@ -7,13 +7,14 @@ export interface LenderStamp {
 /**
  * Whether the lenders differ from the ones a saved result was worked out
  * with, so that recalculating could give a different answer. True when a
- * lender was edited after the calculation, added since, or removed since.
+ * lender was edited after the calculation, added since, or removed since
+ * (in practice: switched on or off; only active lenders are passed in).
  */
 export function lendersChangedSince(
   calculatedAt: Date,
   /** The lenders that appear in the saved result. */
   resultLenderIds: string[],
-  /** The lenders as they are now. */
+  /** The active lenders as they are now. */
   lenders: LenderStamp[]
 ): boolean {
   const edited = lenders.some((lender) => lender.updatedAt > calculatedAt);

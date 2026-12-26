@@ -115,6 +115,9 @@ model Lender {
   minExpensesPerDependant Int
   // Maximum debt as a multiple of gross annual income.
   maxDti                  Decimal  @db.Decimal(4, 2)
+  // An inactive lender is left out of new calculations. Lenders are never
+  // deleted: saved results still name them.
+  active                  Boolean  @default(true)
   createdAt               DateTime @default(now())
   updatedAt               DateTime @updatedAt
 

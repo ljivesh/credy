@@ -21,7 +21,7 @@ for the Full-Stack AI Engineer take-home assignment.
 | Docker, CI, live URL | Done. See below |
 | Stretch: log every AI call | Done. Every reply is traced: each model call and tool run with inputs, outputs, tokens and timing, on admin pages at `/admin/traces`. No dollar cost |
 | Extra: prompt management | Done. Versioned assistant prompt with one live version and rollback, at `/admin/prompt` |
-| Stretch: admin screen to edit lenders | Not done. Admins get a read-only lender list |
+| Stretch: admin screen to edit lenders | Done. Admins add lenders, change their rules and switch them off at `/admin/lenders`; saved scenarios then offer to recalculate |
 | Stretch: evaluation set, PDF export | Not done |
 
 ### Admin pages (not visible to a normal account)
@@ -30,6 +30,11 @@ New accounts on the live site are normal users, so the sidebar's Admin
 group (Lenders, and AI management with Traces and Prompt) is hidden and
 `/admin/*` answers "not found". To see these pages, run the project with Docker
 and use the "Make yourself admin" command below. This is what they show:
+
+**Lenders** (`/admin/lenders`): the rules table, with a form to add a
+lender, change its rules or switch it off. A change applies to the next
+calculation, and saved scenarios then show "Rules changed" and offer to
+recalculate.
 
 **A trace** (`/admin/traces/:id`): one assistant reply, with each model
 call and tool run in order, its tokens and timing. Each step opens to show
@@ -204,10 +209,11 @@ pnpm dev                  # web on http://localhost:3000, API on http://localhos
 - **A prompt change is not tested before it goes live.** An admin can make
   any version live at once. Next: run the evaluation set against a
   version first, and compare versions by their traces.
-- **No admin editing of lenders.** The "rules changed, recalculate" notice
-  works (covered by tests) but can only be triggered by changing the
-  database by hand.
-- **No browser tests.** The API has unit and end-to-end tests (129) and
+- **Lender edits have no history.** An admin's change replaces the rules
+  at once and nothing records who changed what. Lenders cannot be deleted,
+  only switched off, because saved results name them. Next: keep each
+  change as a version, as the prompt does.
+- **No browser tests.** The API has unit and end-to-end tests (157) and
   the web app has unit tests for its helpers (53), but nothing drives the
   screens. The assistant's Stop button is untested.
 - **On a phone the breakdown table scrolls sideways** to show the second
@@ -285,6 +291,8 @@ and never overwrites edited rules.
 validate with the same rules and error messages:
 
 - `lenderRulesSchema` / `lenderSchema`: a lender's rules (used by the seed).
+  `saveLenderSchema` adds `active` for the admin form; `adminLenderSchema`
+  is what admins get back (`active`, `updatedAt`).
 - `clientInputsSchema`: the client details from section 1 of the brief
   (no negative amounts, whole-number dependants, loan term 1 to 40 years,
   default 30).
@@ -310,7 +318,16 @@ The tests hit the real database:
 
 - `GET /health`: the process is up.
 - `GET /health/db`: the database answers a query (503 if not).
-- `GET /lenders`: every lender and its rules, sorted by name.
+- `GET /lenders`: the active lenders and their rules, sorted by name.
+- Admins only (403 for anyone else), body checked by `saveLenderSchema`:
+  - `GET /admin/lenders`: every lender, inactive ones too.
+  - `POST /admin/lenders`: add a lender. 409 if the name is taken.
+  - `PUT /admin/lenders/:id`: replace a lender's rules or switch it on or
+    off. 404 if unknown, 409 if the name is taken or it is the last active
+    lender. Saving with no change does not touch `updatedAt`, so saved
+    scenarios are not marked out of date for nothing.
+  - There is no delete. An inactive lender (`lender.active = false`) is
+    left out of calculations and of the assistant's `get_lender_rules`.
 - `src/config/env.ts` validates environment variables at startup.
 - `src/prisma/prisma.module.ts` makes `PrismaClient` injectable in any module.
 - `GET /me`: the signed-in user, as the API sees them.
@@ -389,8 +406,9 @@ the time. `apps/api/src/scenarios/`, table `scenario`.
   `calculatedAt`. Opening a scenario shows that stored result even if a
   lender's rules changed since.
 - **`lendersChanged`:** each scenario comes back with this flag. It is true
-  when a lender was edited after `calculatedAt`, or the set of lenders
-  differs from the ones in the stored result (one added or removed). The
+  when a lender was edited after `calculatedAt`, or the set of active
+  lenders differs from the ones in the stored result (one added, switched
+  off or switched back on). The
   web app then offers Recalculate. `lenders-changed.ts`, unit tested.
 - Inputs and result are JSON columns, parsed with the zod schemas on the
   way out. A separate column per input would only pay off if scenarios
@@ -603,7 +621,7 @@ requires the current password.
 ### Roles
 
 Every account is a normal user; an admin is the same account with access to
-the pages under `/admin` on top (lenders today, AI settings later). Roles
+the pages under `/admin` on top (lenders, traces and the assistant prompt). Roles
 come from better-auth's admin plugin, which adds `user.role` (`user` or
 `admin`), puts it in the session and refuses a role sent at sign-up.
 
@@ -613,7 +631,9 @@ come from better-auth's admin plugin, which adds `user.role` (`user` or
 - `apps/web/src/app/(dashboard)/admin/layout.tsx` checks the role on the
   server for every admin page: signed-out visitors go to the sign-in popup,
   normal users get a 404. The sidebar's Admin group is only a convenience.
-- `/admin/lenders` lists the lenders, read-only for now.
+- `/admin/lenders` lists the lenders; a side sheet adds one or edits its
+  rules, with the same zod schema the API checks (`lender-manager.tsx`,
+  `lender-form.tsx`).
 - The plugin also adds ban and impersonation columns and the
   `/api/auth/admin/*` endpoints (admins only). The app does not use them yet.
 
